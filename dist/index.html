@@ -85,7 +85,7 @@
               <summary>更多</summary>
               <div class="mobile-more-panel">
                 <div id="mobile-batch-tools"></div>
-                <button id="mobile-show-preview" type="button" aria-controls="mobile-print-panel" aria-expanded="false">打印预览与设置</button>
+                <button id="mobile-show-preview" type="button" aria-controls="mobile-print-panel" aria-expanded="false"><i data-icon="layout"></i><span>打印预览与设置</span></button>
                 <a href="/examples">Codex 问答示例</a>
               </div>
             </details>
@@ -151,7 +151,7 @@
             <div class="selection-bar"><span id="selection-summary">已选 0 道</span>
               <div id="batch-selection-tools"><button id="mark-mastered" type="button" disabled>标为已掌握</button><button id="mark-review"
                   type="button" disabled>标为未掌握</button><button id="select-visible" type="button">全选当前结果</button>
-                <button id="select-by-date" type="button" aria-haspopup="dialog" aria-controls="upload-date-dialog" disabled>按日期选择</button><button
+                <button id="select-by-date" type="button" aria-haspopup="dialog" aria-controls="upload-date-dialog" disabled><i data-icon="calendar"></i><span>按日期选择</span></button><button
                   id="clear-selection" type="button">清空选择</button><button id="list-answer-toggle" type="button"
                     aria-label="在题目列表中显示答案" aria-pressed="true" aria-controls="question-list"></button></div>
             </div>
@@ -321,8 +321,12 @@
               <div class="section-heading">
                 <div><i data-icon="layout"></i>
                   <h2>打印预览</h2>
-                </div><span class="live-badge"><span></span>实时同步</span>
-                <button id="mobile-close-preview" type="button" class="secondary">收起</button>
+                </div>
+                <div class="print-heading-actions">
+                  <button id="print-history-button" type="button" class="secondary" aria-haspopup="dialog"
+                    aria-controls="print-history-dialog"><i data-icon="history"></i><span>打印记录</span></button>
+                  <button id="mobile-close-preview" type="button" class="secondary"><i data-icon="chevron-up"></i><span>收起</span></button>
+                </div>
               </div>
               <div class="print-controls">
                 <div class="paper-select"><button id="paper-menu-button" type="button" aria-haspopup="true"
@@ -357,7 +361,7 @@
               </div>
               <div class="print-actions">
                 <button id="optimize-print-order" type="button" class="secondary" aria-pressed="false"
-                  title="按当前排版的题目高度减少页末留白" disabled>自动调整顺序</button>
+                  title="按当前排版的题目高度减少页末留白" disabled><i data-icon="sort-order"></i><span>自动调整顺序</span></button>
                 <button id="print-btn" class="print-button"><i data-icon="printer"></i>导出 PDF <span
                   id="print-count"></span></button>
               </div>
@@ -389,10 +393,18 @@
     <footer>
       <p id="upload-date-summary" role="status"></p>
       <div>
-        <button id="upload-date-cancel" type="button" class="secondary" autofocus>取消</button>
-        <button id="upload-date-apply" type="button" class="primary" disabled>勾选题目</button>
+        <button id="upload-date-cancel" type="button" class="secondary" autofocus><i data-icon="close"></i><span>取消</span></button>
+        <button id="upload-date-apply" type="button" class="primary" disabled><i data-icon="check"></i><span>勾选题目</span></button>
       </div>
     </footer>
+  </dialog>
+  <dialog id="print-history-dialog" class="print-history-dialog" aria-labelledby="print-history-title">
+    <header>
+      <h3 id="print-history-title">打印记录</h3>
+      <button id="print-history-close" type="button" class="secondary" autofocus><i data-icon="close"></i><span>关闭</span></button>
+    </header>
+    <p id="print-history-status" role="status"></p>
+    <ul id="print-history-list"></ul>
   </dialog>
   <dialog id="pdf-preview-dialog" class="pdf-preview-dialog" aria-labelledby="pdf-preview-title">
     <header>

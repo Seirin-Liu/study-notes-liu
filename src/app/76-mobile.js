@@ -6,6 +6,7 @@ function initMobileLayout(){
   const controls=$('batch-selection-tools'),reset=$('reset-filter');
   if(!more||!toolbar||!openPreview||!heading||!controls||!reset)return;
   const summary=more.querySelector('summary');
+  const previewLabel=openPreview.querySelector('span');
   const moves=[
     [heading,$('mobile-primary-tools')],
     [controls,$('mobile-batch-tools')],
@@ -14,7 +15,7 @@ function initMobileLayout(){
 
   function setPreview(open){
     document.body.classList.toggle('mobile-preview-open',open);
-    openPreview.textContent=open?'收起打印预览':'打印预览与设置';
+    previewLabel.textContent=open?'收起打印预览':'打印预览与设置';
     openPreview.setAttribute('aria-expanded',String(open));
   }
   function layout(){

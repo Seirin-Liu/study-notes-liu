@@ -47,7 +47,7 @@ test('schema retains manual placement but strips transient preview data',()=>{
 const source=await fs.readFile(new URL('../dist/print-preview.js',import.meta.url),'utf8');
 const context={window:{},NoteSchema:schema,ImageReferences:refs,document:{createElement:()=>({innerHTML:''})},Formula:{escape:s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),render:s=>s||''}};
 // Inspect the real print templates without requiring layout APIs in these unit tests.
-vm.runInNewContext(source.replace('window.Printer={','window.PrintTemplates={blockHTML,rich,page,renderedImages,imageSource};window.Printer={'),context);
+vm.runInNewContext(source.replace('window.Printer={','window.PrintTemplates={blockHTML,rich,page,renderedImages,imageSource,partBreaks,preferredPartEnd};window.Printer={'),context);
 const templates=context.window.PrintTemplates;
 
 test('print templates retain inline placement, scale and pending previews',()=>{
@@ -111,4 +111,20 @@ test('printed choice options and their images remain visible with answers hidden
  assert(!html.includes('class="print-answer"'));
  assert.match(html,/print-choice">B\. <figure/);
  assert.deepEqual(Array.from(templates.renderedImages(question,settings),image=>image.file),['graph.png','legacy.png']);
+});
+
+test('print splits prefer a new subquestion or paragraph over a single line break',()=>{
+ const prose='题干\n（1）第一问第一行\n第一问第二行\n（2）第二问\n\n新的段落\n接续内容';
+ const breaks=templates.partBreaks([...prose].map(char=>({char})));
+ const first=prose.indexOf('（1）');
+ const second=prose.indexOf('（2）');
+ const paragraph=prose.indexOf('新的段落');
+ const nextLine=prose.indexOf('第一问第二行');
+ const lastLine=prose.indexOf('接续内容');
+ assert.equal(templates.preferredPartEnd(breaks,0,second-1),first);
+ assert.equal(templates.preferredPartEnd(breaks,first,second-1),nextLine);
+ assert.equal(templates.preferredPartEnd(breaks,first,paragraph-2),second);
+ assert.equal(templates.preferredPartEnd(breaks,second,paragraph),paragraph);
+ assert.equal(templates.preferredPartEnd(breaks,paragraph,lastLine),lastLine);
+ assert.equal(templates.preferredPartEnd(breaks,lastLine,prose.length),undefined);
 });

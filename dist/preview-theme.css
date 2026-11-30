@@ -21,6 +21,14 @@
 .preview-panel :is(button,select,input):focus-visible{outline:2px solid #6b7280;outline-offset:2px;}
 /* Shared quiet palette across the app. */
 :root{--bg:#f7f7f8;--surface:#fff;--text:#202123;--muted:#6b7280;--line:#e5e7eb;--green:#343541;--green-soft:#f3f4f6;--orange:#6b7280;}
+:root{
+  --button-bg:#f4f4f5;
+  --button-border:#d4d4d8;
+  --button-hover:#e7e7ea;
+  --button-selected:#dcdce0;
+  --button-selected-border:#9c9ca3;
+  --button-focus:#6b6b74;
+}
 body,.app-shell{background:#f7f7f8;color:#202123;}
 .sidebar{background:#fff;border-color:#e5e7eb;}
 .nav-item{color:#4b5563;}
@@ -30,7 +38,7 @@ body,.app-shell{background:#f7f7f8;color:#202123;}
 .status-dot{background:#9ca3af;}
 .page-heading h1,.collection-panel h2,.section-heading h2{color:#202123;}
 .primary,.print-button{background:#343541;color:#fff;}
-.primary:hover,.print-button:hover:not(:disabled){background:#202123;}
+.primary:hover,.print-button:hover:not(:disabled){background:#202123;box-shadow:none;}
 .collection-panel,.editor-panel,.preview-panel{background:#fff;border-color:#e5e7eb;}
 .question-card{background:#f6f7f8;border:1px solid #e4e6e9;}
 .collection-panel .filter-row>select,.collection-panel .date-range-select{height:42px;min-height:42px;border:1px solid #d9d9df;border-radius:9px;background:#fff;color:#343541;box-shadow:none;}
@@ -89,6 +97,13 @@ body,.app-shell{background:#f7f7f8;color:#202123;}
 .formula-tools button:hover{background:#eaf0f7;}
 .form-footer{border-color:#e5e7eb;}
 .secondary,.icon-button{color:#4b5563;}
+.secondary{background:var(--button-bg);border-color:var(--button-border);}
+.secondary:hover{background:var(--button-hover);}
+button:focus-visible{outline-color:var(--button-focus);}
+.print-actions #optimize-print-order[aria-pressed="true"]{
+  background:var(--button-selected);
+  border-color:var(--button-selected-border);
+}
 .guide-page pre,.guide-page code{background:#f3f4f6;}
 .guide-page td,.guide-page th{border-color:#e5e7eb;}
 
@@ -152,6 +167,37 @@ body,.app-shell{background:#f7f7f8;color:#202123;}
 #reset-filter{color:#3b82c4;}
 #reset-filter:hover{color:#2563a5;}
 
+
+#print-history-button{min-height:38px;padding:6px 10px;white-space:nowrap}
+.preview-panel .print-heading-actions{gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.print-history-dialog{
+  width:min(440px,calc(100% - 24px));
+  max-width:none;
+  padding:clamp(14px,4vw,22px);
+  border-color:#dfe3e8;
+}
+.print-history-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.print-history-dialog h3{margin:0;font-size:18px}
+.print-history-dialog header button{padding:6px 10px;min-height:38px}
+.print-history-dialog p{margin:14px 0 0;color:#57606a;font-size:14px}
+#print-history-list{display:grid;gap:8px;list-style:none;padding:0;margin:12px 0 0}
+#print-history-list:empty{margin:0}
+#print-history-list button{
+  width:100%;
+  min-height:46px;
+  justify-content:space-between;
+  gap:8px;
+  border:1px solid var(--button-border);
+  border-radius:7px;
+  padding:9px 12px;
+  background:var(--button-bg);
+  color:var(--text);
+  font-size:14px;
+  text-align:left;
+}
+#print-history-list button:hover{background:var(--button-hover)}
+#print-history-list time{font-variant-numeric:tabular-nums}
+#print-history-list button > span{display:inline-flex;align-items:center;gap:6px;color:#57606a;white-space:nowrap}
 
 /* Enlarged view of the same paginated paper shown in the sidebar. */
 .preview-stage { position: relative; }

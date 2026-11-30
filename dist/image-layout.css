@@ -33,7 +33,7 @@
 
 .print-image {
   max-width: 100%;
-  margin: 6px 0;
+  margin: 6px auto;
   break-inside: avoid;
   page-break-inside: avoid;
 }

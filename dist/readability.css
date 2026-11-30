@@ -74,7 +74,15 @@
 
 .page-title-icon{display:inline-flex;vertical-align:middle;margin-right:9px;color:#57606a}.page-title-icon .icon{width:25px;height:25px;stroke-width:1.8}@media(max-width:640px){.page-title-icon .icon{width:22px;height:22px;margin-right:5px}}
 
-.question-pagination{display:flex;justify-content:center;align-items:center;gap:14px;padding:18px 0 20px;color:#656d76;font-size:13px}.question-pagination button{padding:8px 13px;border:1px solid #d8dee4;border-radius:6px;background:#fff;color:#0969da;font-size:13px}.question-pagination button:disabled{color:#8c959f;background:#f6f8fa;cursor:default}.overview-mode #question-pagination{display:none}
+.question-pagination{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 0 20px;color:#656d76;font-size:13px}
+.question-pagination:empty,.overview-mode #question-pagination{display:none}
+.pagination-pages{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:5px;font-variant-numeric:tabular-nums}
+.pagination-pages button{display:grid;place-items:center;min-width:34px;min-height:34px;padding:4px 6px;border:1px solid var(--button-border);border-radius:6px;background:var(--button-bg);color:#343541;font-size:13px}
+.pagination-pages button:not(:disabled):hover{background:var(--button-hover)}
+.pagination-pages button[aria-current="page"]{border-color:var(--button-selected-border);background:var(--button-selected);font-weight:700;cursor:default}
+.pagination-pages button:disabled{opacity:.42;cursor:default}
+.pagination-pages .icon{width:15px;height:15px}
+.pagination-gap{min-width:16px;text-align:center}
 
 /* 已掌握开关（iOS 风格） */
 .mastery-switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;position:relative}
@@ -862,24 +870,28 @@ dialog::backdrop{background:rgba(31,35,40,.45)}
   gap:0;
   min-height:48px;
   padding:3px 0;
-  border:1px solid #d8dee4;
+  border:1px solid var(--button-border);
   border-radius:7px;
-  background:#fff;
+  background:var(--button-bg);
   color:var(--text);
   line-height:1.35;
 }
-.upload-calendar-days small{color:#4b6076;font-size:11px;white-space:nowrap}
+.upload-calendar-days small{color:#57575f;font-size:11px;white-space:nowrap}
 .upload-calendar-days button:disabled{
   opacity:1;
-  border-color:#edf0f3;
-  background:#f7f8fa;
+  border-color:var(--line);
+  background:var(--surface);
   color:#636d78;
 }
 .upload-calendar-days button:disabled small{color:inherit}
-.upload-calendar-days button[aria-pressed="false"]:not(:disabled):hover{background:#f0f6fc;border-color:#aac8e8}
-.upload-calendar-days button[aria-pressed="true"]{background:#deeeff;border-color:#6fa5dd;color:#184e86;font-weight:600}
+.upload-calendar-days button[aria-pressed="false"]:not(:disabled):hover{background:var(--button-hover)}
+.upload-calendar-days button[aria-pressed="true"]{
+  background:var(--button-selected);
+  border-color:var(--button-selected-border);
+  font-weight:600;
+}
 .upload-calendar-days button[aria-pressed="true"] small{color:inherit}
-.upload-calendar-days button:focus-visible{outline-color:#3978b8;outline-offset:1px}
+.upload-calendar-days button:focus-visible{outline-offset:1px}
 .upload-date-dialog footer{
   display:flex;
   justify-content:space-between;
@@ -1085,7 +1097,7 @@ dialog::backdrop{background:rgba(31,35,40,.45)}
 
 
 .print-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.print-actions #optimize-print-order { min-height: 36px; width: 100%; }
+.print-actions #optimize-print-order { min-height: 36px; width: 100%; padding-inline: 8px; gap: 6px; }
 
 .question-options { display: grid; gap: 3px; margin-top: 8px; line-height: 1.6; }
 .question-options > div {

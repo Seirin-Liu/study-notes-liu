@@ -1,6 +1,7 @@
 // 状态/日期/类别筛选，以及逐题勾选与批量标记已掌握。
   function renderAll(){
-    selectedIds=new Set([...selectedIds].filter(id=>state.questions.some(q=>q.id===id)));
+    const validIds=new Set(state.questions.filter(q=>q.subject===selectedSubject).map(q=>q.id));
+    selectedIds=new Set([...selectedIds].filter(id=>validIds.has(id)));
     renderNav();
     if(renderReviewRoute())return;
     renderTopics();
@@ -10,6 +11,7 @@
   function selectSubject(s,push=true,keepPage=false){
     if(editing){toast('请先保存或取消当前编辑。');return;}
     uploadDateDialog.close();
+    $('print-history-dialog').close();
     if(selectedSubject!==s)selectedIds.clear();
     selectedSubject=s;
     if(!keepPage)currentPage=1;

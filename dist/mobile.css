@@ -33,7 +33,8 @@
   .mobile-more-panel { position: absolute; top: calc(100% + 5px); right: 0; display: grid; gap: 3px; min-width: 174px; padding: 6px; background: #fff; border: 1px solid #d8dee4; border-radius: 9px; box-shadow: 0 6px 18px #1f232821; }
   #mobile-more:not([open]) .mobile-more-panel { display: none; }
   #batch-selection-tools { display: grid; gap: 3px; }
-  .mobile-more-panel :is(button,a) { display: flex; align-items: center; width: 100%; min-height: 40px; padding: 6px 9px; border-radius: 5px; background: #f6f8fa; color: #343541; text-align: left; text-decoration: none; white-space: nowrap; font-size: 14px; }
+  .mobile-more-panel :is(button,a) { display: flex; align-items: center; width: 100%; min-height: 40px; padding: 6px 9px; border-radius: 5px; background: var(--button-bg); color: #343541; text-align: left; text-decoration: none; white-space: nowrap; font-size: 14px; }
+  .mobile-more-panel :is(button:not(:disabled),a):hover { background: var(--button-hover); }
   .mobile-more-panel button:disabled { opacity: .46; }
   .overview-mode #mobile-batch-tools, .editing-mode #mobile-batch-tools,
   .overview-mode:not(.editing-mode) #mobile-show-preview { display: none; }
@@ -58,13 +59,13 @@
   .question-card .card-bottom, .question-card .card-actions { flex-wrap: wrap; gap: 8px; }
   .question-card .card-actions > button { min-height: 36px; padding-inline: 4px; }
   .question-card .card-bottom > small { display: none; }
-  #question-pagination { gap: 6px; flex-wrap: wrap; }
-  #question-pagination button { min-height: 38px; }
+  #question-pagination .pagination-pages { gap: 3px; }
+  #question-pagination button { min-width: 27px; min-height: 38px; padding-inline: 3px; }
 
   body:not(.mobile-preview-open) #library-workbench > .right-rail { display: none; }
   body.mobile-preview-open #mobile-print-panel { display: block; min-width: 0; scroll-margin-top: 12px; }
   #mobile-print-panel .live-badge { display: none; }
-  #mobile-close-preview { display: inline-flex; align-items: center; min-height: 38px; }
+  #mobile-close-preview { display: inline-flex; align-items: center; min-height: 38px; padding: 6px 9px; white-space: nowrap; }
   #mobile-print-panel .print-controls, #mobile-print-panel .print-options { flex-wrap: wrap; }
   #mobile-print-panel .preview-stage { max-width: 100%; }
 }

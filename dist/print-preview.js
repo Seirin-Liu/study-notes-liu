@@ -93,24 +93,130 @@
   columns.pop();
   return {pages:pages.length,gap:columns.reduce((sum,col)=>sum+Math.max(0,col.clientHeight-usedHeight(col)),0)};
  }
+ function partBreaks(tokens){
+  const paragraphs=[],lines=[];
+  let lineStart=0;
+  for(let index=0;index<tokens.length;index++){
+   if(tokens[index].char!=='\n')continue;
+   const next=index+1;
+   lines.push(next);
+   const following=tokens.slice(next,next+20).map(unit=>unit.char??'\ufffc').join('');
+   const blank=lineStart>0&&tokens.slice(lineStart,index).every(unit=>/^[ \t\u3000]$/.test(unit.char??'\ufffc'));
+   if(blank||/^[ \t\u3000]*(?:[（(][0-9０-９]+[）)]|[0-9０-９]+(?:[.．](?![0-9０-９])|、)|[一二三四五六七八九十]+[、．]|[①-⑳])/.test(following)){
+    paragraphs.push(next);
+   }
+   lineStart=next;
+  }
+  return {paragraphs,lines};
+ }
+ function preferredPartEnd(breaks,offset,limit){
+  const within=point=>point>offset&&point<=limit;
+  return breaks.paragraphs.findLast(within)??breaks.lines.findLast(within);
+ }
+ function fittingPartEnd(part,tokens,offset,fits){
+  let low=offset+1,high=tokens.length,best=offset;
+  while(low<=high){
+   const end=(low+high)>>1;
+   part.replaceChildren(sliceDOM(tokens,offset,end-offset));
+   if(fits()){best=end;low=end+1;}else high=end-1;
+  }
+  return best;
+ }
  function paginate(items,s,title,names,measure){
   const pages=[];
-  let ci=0,current=page(title,1,s);measure.append(current);pages.push(current);let columns=current.querySelectorAll('.paper-column'),col=columns[0];
-  function advance(){ci++;if(ci>=columns.length){current=page(title,pages.length+1,s);measure.append(current);pages.push(current);columns=current.querySelectorAll('.paper-column');ci=0;}col=columns[ci];}
+  let columnIndex=0,columns,col;
+  function addPage(){
+   const sheet=page(title,pages.length+1,s);
+   measure.append(sheet);
+   pages.push(sheet);
+   columns=sheet.querySelectorAll('.paper-column');
+   columnIndex=0;
+   col=columns[0];
+  }
+  function advance(){
+   columnIndex++;
+   if(columnIndex===columns.length)addPage();
+   else col=columns[columnIndex];
+  }
   const fits=()=>col.scrollHeight<=col.clientHeight+1;
-  items.forEach((q,n)=>{const block=questionBlock(q,n+1,s,names);col.append(block);fitAtoms(block,col.clientWidth,col.clientHeight*.8);if(fits())return;block.remove();
-   const parts=[...block.children];let section=document.createElement('section');section.className='print-question';col.append(section);
-   for(let part of parts){section.append(part);if(fits())continue;const tallerThanColumn=part.getBoundingClientRect().height>col.clientHeight;part.remove();if(part.classList.contains('print-prompt')&&!section.childNodes.length){section.remove();advance();section=document.createElement('section');section.className='print-question';col.append(section);}else if(section.childNodes.length&&!tallerThanColumn){advance();section=document.createElement('section');section.className='print-question continued';section.innerHTML=`<h4 class="print-q-title">${n+1}. ${esc(NoteSchema.topicName(q.subject,q.topic))}（续）</h4>`;col.append(section);}section.append(part);if(fits())continue;
-    const tokens=units(part);part.replaceChildren();let offset=0;
-    while(offset<tokens.length){let low=1,high=tokens.length-offset,best=0;while(low<=high){const mid=(low+high)>>1;part.replaceChildren(sliceDOM(tokens,offset,mid));if(fits()){best=mid;low=mid+1;}else high=mid-1;}
-     if(best===0){part.remove();advance();section=document.createElement('section');section.className='print-question continued';col.append(section);section.append(part);part.replaceChildren(sliceDOM(tokens,offset,1));fitAtoms(part,col.clientWidth,col.clientHeight*.8);if(!fits())throw Error('内容过高，无法完整分页，请调整公式。');best=1;}
-     part.replaceChildren(sliceDOM(tokens,offset,best));offset+=best;if(offset<tokens.length){advance();section=document.createElement('section');section.className='print-question continued';col.append(section);part=part.cloneNode(false);section.append(part);}
+  const tooTall=()=>Error('内容过高，无法完整分页。可尝试切换单栏或调小题图。');
+  addPage();
+
+  items.forEach((q,index)=>{
+   const block=questionBlock(q,index+1,s,names);
+   col.append(block);
+   fitAtoms(block,col.clientWidth,col.clientHeight*.8);
+   if(fits())return;
+   block.remove();
+
+   // A complete question that does not fit starts in the first empty column.
+   if(col.childElementCount){
+    advance();
+    col.append(block);
+    fitAtoms(block,col.clientWidth,col.clientHeight*.8);
+    if(fits())return;
+    block.remove();
+   }
+
+   const heading=block.querySelector('.print-q-title');
+   const parts=[block.querySelector('.print-body'),...[...block.children].slice(1)];
+   let section;
+   function startSection(continued){
+    section=document.createElement('section');
+    section.className=continued?'print-question continued':'print-question';
+    const label=heading.cloneNode(true);
+    if(continued)label.textContent+='（续）';
+    section.append(label);
+    col.append(section);
+   }
+   function continueQuestion(){
+    advance();
+    startSection(true);
+   }
+   startSection(false);
+
+   for(const part of parts){
+    section.append(part);
+    if(fits())continue;
+    const tokens=units(part);
+    if(!tokens.length){
+     if(section.childElementCount===2)throw tooTall();
+     part.remove();
+     continueQuestion();
+     section.append(part);
+     if(!fits())throw tooTall();
+     continue;
+    }
+
+    const breaks=partBreaks(tokens);
+    let offset=0,piece=part;
+    while(offset<tokens.length){
+     const limit=fittingPartEnd(piece,tokens,offset,fits);
+     const boundary=limit===tokens.length?limit:preferredPartEnd(breaks,offset,limit);
+     if(boundary===undefined&&section.childElementCount>2){
+      // Keep a paragraph intact if this column cannot reach its first break.
+      piece.remove();
+      continueQuestion();
+      section.append(piece);
+      continue;
+     }
+     if(limit===offset)throw tooTall();
+
+     const end=boundary??limit;
+     piece.replaceChildren(sliceDOM(tokens,offset,end-offset));
+     offset=end;
+     if(offset<tokens.length){
+      continueQuestion();
+      piece=part.cloneNode(false);
+      section.append(piece);
+     }
     }
    }
   });
   return pages;
  }
  async function render(items,s,title,names,optimize=false){const token=++renderToken;const assets=[...new Set(["/brand-dog.png",...items.flatMap(q=>renderedImages(q,s).map(image=>imageSource(q,image)))])];try{await Promise.all(assets.map(src=>new Promise((resolve,reject)=>{const image=new Image();image.onload=resolve;image.onerror=()=>reject(Error('题图无法加载，请检查该题的图片。'));image.src=src;})));}catch(error){if(token!==renderToken)return;throw error;}if(token!==renderToken)return;index=0;const measure=$('measure-root');measure.replaceChildren();$('print-root').replaceChildren();$('preview-canvas').replaceChildren();$('preview-empty').hidden=!!items.length;$('print-btn').disabled=!items.length;$('print-count').textContent=items.length?items.length+' 题':'';if(!items.length){pages=[];$('page-indicator').textContent='0 / 0';$('prev-page').disabled=true;$('next-page').disabled=true;notifyPageShown();return;}
+  let printedItems=items;
   try{
    const original=paginate(items,s,title,names,measure);
    pages=original;
@@ -119,10 +225,14 @@
     measure.replaceChildren();
     const order=measureQuestionOrder(items,s,title,names,measure);
     if(order.some((index,position)=>index!==position)){
-     const candidate=paginate(order.map(index=>items[index]),s,title,names,measure);
+     const reorderedItems=order.map(index=>items[index]);
+     const candidate=paginate(reorderedItems,s,title,names,measure);
      const score=layoutScore(candidate);
      if(score.pages<originalScore.pages||
-       (score.pages===originalScore.pages&&score.gap<originalScore.gap-1))pages=candidate;
+       (score.pages===originalScore.pages&&score.gap<originalScore.gap-1)){
+      pages=candidate;
+      printedItems=reorderedItems;
+     }
     }
    }
   }finally{
@@ -130,6 +240,7 @@
   }
   for(const p of pages)$('print-root').append(p.cloneNode(true));$('dynamic-print-style').textContent=`@page { size: ${s.paper==='B5'?'176mm 250mm':'210mm 297mm'}; margin: 0; }`;$('preview-meta').textContent=`${s.paper} · ${s.columns===2?'双栏':'单栏'} · ${s.compact?'约 9 pt':'约 10 pt'}`;
   const invalid=$('print-root').querySelector('.formula-error');$('print-btn').disabled=!!invalid;if(invalid)$('preview-meta').textContent='有公式待修正，暂不可打印';show();
+  return printedItems.map(q=>q.id);
  }
  function notifyPageShown(){$('preview-canvas').dispatchEvent(new Event('printpreviewpagechange'));}
  function show(){if(!pages.length)return;const holder=document.createElement('div');holder.className='preview-page-holder';holder.append(pages[index].cloneNode(true));$('preview-canvas').replaceChildren(holder);scale();$('page-indicator').textContent=`${index+1} / ${pages.length}`;$('prev-page').disabled=index===0;$('next-page').disabled=index===pages.length-1;notifyPageShown();}

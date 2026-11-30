@@ -230,3 +230,56 @@ test('English vocabulary markers survive editing and replacement imports',async(
   assert.equal(library.questions.find(q=>q.id===before.questions[0].id).vocabularyProcessed,undefined);
  }finally{await t.cleanup();}
 });
+
+test('print history keeps subject and selection order across app instances and deleted questions',async()=>{
+ const t=await temporary();
+ const server=createApp({dataDirectory:t.directory,store:t.store});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const url='http://127.0.0.1:'+server.address().port+'/api/print-history';
+ const headers={'Content-Type':'application/json','X-Zhixu-Local':'1'};
+ const post=(payload,requestHeaders=headers)=>fetch(url,{
+  method:'POST',headers:requestHeaders,body:JSON.stringify(payload)
+ });
+ const list=async subject=>{
+  const response=await fetch(url+'?subject='+encodeURIComponent(subject));
+  assert.equal(response.status,200);
+  return (await response.json()).records;
+ };
+ try{
+  const before=await t.store.read();
+  const chemistryIds=before.questions.filter(q=>q.subject==='chemistry').map(q=>q.id).reverse();
+  const mathId=before.questions.find(q=>q.subject==='math').id;
+  assert.deepEqual(await list('chemistry'),[]);
+  assert.equal((await fetch(url+'?subject=../history')).status,422);
+  const chemistry={subject:'chemistry',questionIds:chemistryIds};
+  const math={subject:'math',questionIds:[mathId]};
+  assert.equal((await post({...math,questionIds:[mathId,mathId]})).status,422);
+  assert.equal((await post({...math,questionIds:['../question']})).status,422);
+  assert.equal((await post({...math,questionIds:[]})).status,422);
+  assert.equal((await post({...math,questionIds:Array.from({length:3001},(_,index)=>'q'+index)})).status,422);
+  assert.equal((await post(math,{'Content-Type':'application/json'})).status,403);
+  assert.equal((await post(math,{...headers,Origin:'https://other.invalid'})).status,403);
+  assert.equal((await post({...math,oversize:'x'.repeat(301*1024)})).status,413);
+
+  const responses=await Promise.all([post(chemistry),post(chemistry),post(math)]);
+  for(const response of responses)assert.equal(response.status,201);
+  const [first,second,other]=await Promise.all(responses.map(response=>response.json()));
+  assert.notEqual(first.id,second.id);
+  assert.deepEqual(first.questionIds,chemistryIds);
+  assert.deepEqual(await list('math'),[other]);
+  const records=await list('chemistry');
+  assert.deepEqual(new Set(records),new Set([first,second]));
+  assert(Date.parse(records[0].createdAt)>=Date.parse(records[1].createdAt));
+  const revised=await t.store.read();
+  assert.equal(revised.revision,before.revision);
+  await assert.rejects(fs.access(path.join(t.directory,'history')),{code:'ENOENT'});
+
+  await t.store.save({...revised,questions:revised.questions.filter(q=>q.id!==chemistryIds[0])},revised.revision);
+  const reopened=new LocalStore(t.directory);
+  assert.deepEqual(await reopened.readPrintHistory('chemistry'),records);
+  assert.deepEqual(await reopened.readPrintHistory('math'),[other]);
+ }finally{
+  await new Promise(resolve=>server.close(resolve));
+  await t.cleanup();
+ }
+});

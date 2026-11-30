@@ -7,6 +7,24 @@ let scrollPaused = false;
 function listScrollTarget() {
   return mobileLayout.matches ? window : document.querySelector('.workspace');
 }
+// 翻页后随题图加载贴住列表底部，用户开始操作时停止跟随。
+function scrollToQuestionListEnd() {
+  const panel=$('collection-panel');
+  const align=()=>panel.scrollIntoView({block:'end',inline:'nearest',behavior:'instant'});
+  align();
+
+  const interaction=new AbortController();
+  const resize=new ResizeObserver(align);
+  resize.observe(panel);
+  function stop() {
+    resize.disconnect();
+    interaction.abort();
+  }
+  for(const type of ['wheel','touchstart','pointerdown','keydown']){
+    window.addEventListener(type,stop,{capture:true,passive:true,signal:interaction.signal});
+  }
+  return stop;
+}
 function saveScrollPosition(force = false) {
   if ((scrollPaused && !force) || !selectedSubject) return;
   const target = listScrollTarget();

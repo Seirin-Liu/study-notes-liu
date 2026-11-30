@@ -5,7 +5,13 @@
   /* ===== 00-core.js ===== */
 // 基础工具：DOM 查询、图标、学科表、转义、共享状态与本地题库读写。
   const $=id=>document.getElementById(id);
-  const iconPaths={image:'M5.5 4h13A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11A2.5 2.5 0 0 1 5.5 4Z M10.1 9.5a1.6 1.6 0 1 1-3.2 0 1.6 1.6 0 0 1 3.2 0Z M3 17l4.8-4.8a1.6 1.6 0 0 1 2.26 0L16 17 M13.5 14.5l1.9-1.9a1.6 1.6 0 0 1 2.26 0L21 16',eye:'M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z','eye-off':'M3 3l18 18 M10.6 6.1c.5-.1.9-.1 1.4-.1 6.4 0 10 6 10 6a16 16 0 0 1-3.5 3.8 M6.2 7.9C3.5 9.6 2 12 2 12s3.6 6 10 6c1.2 0 2.2-.2 3.2-.5 M9.9 9.9a3 3 0 0 0 4.2 4.2',book:'M4 4h6a3 3 0 0 1 2 2v14a4 4 0 0 0-4-2H4z M20 4h-6a3 3 0 0 0-2 2v14a4 4 0 0 1 4-2h4z',lock:'M6 10h12v10H6z M8 10V7a4 4 0 0 1 8 0v3',shield:'m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6z m-4 9 3 3 5-6',flask:'M9 3h6 M10 3v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3 M8 14h8',leaf:'M20 4C9 2 3 8 6 16c7 4 14-1 14-12Z M5 21 16 9 M9 16v-5 M13 12h4',math:'M5 4h14v16H5z M8 8h8 M8 12h2 M14 12h2 M8 16h2 M14 16h2',atom:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6 M3 8c2-4 20 5 18 9S1 12 3 8 M3 17C1 13 19 4 21 8S5 21 3 17 M12 2c5 0 5 20 0 20S7 2 12 2',download:'M12 3v12 m-5-5 5 5 5-5 M4 16v5h16v-5',upload:'M12 16V4 m-5 5 5-5 5 5 M4 16v5h16v-5',plus:'M12 5v14 M5 12h14',search:'M10.5 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15 M16 16l5 5',rotate:'M4 10a8 8 0 1 1 1 8 M4 4v6h6',info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 11v6 M12 7v1',layout:'M3 4h18v16H3z M12 4v16 M6 8h3 M6 11h3 M15 8h3 M15 11h3',printer:'M6 9V3h12v6 M6 17H3v-8h18v8h-3 M6 14h12v7H6z M17 11h1',check:'m5 12 4 4L19 6','arrow-left':'m12 5-7 7 7 7 M5 12h15','chevron-left':'m15 5-7 7 7 7','chevron-right':'m9 5 7 7-7 7',edit:'m15 4 5 5 M4 20l5-1L21 7l-5-5L4 14z',trash:'M3 6h18 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7',file:'M6 3h8l5 5v13H6z M14 3v6h5 M9 13h7 M9 16h7',warning:'m12 3 10 18H2z M12 9v5 M12 17v1'};
+  const iconPaths={image:'M5.5 4h13A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11A2.5 2.5 0 0 1 5.5 4Z M10.1 9.5a1.6 1.6 0 1 1-3.2 0 1.6 1.6 0 0 1 3.2 0Z M3 17l4.8-4.8a1.6 1.6 0 0 1 2.26 0L16 17 M13.5 14.5l1.9-1.9a1.6 1.6 0 0 1 2.26 0L21 16',eye:'M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z','eye-off':'M3 3l18 18 M10.6 6.1c.5-.1.9-.1 1.4-.1 6.4 0 10 6 10 6a16 16 0 0 1-3.5 3.8 M6.2 7.9C3.5 9.6 2 12 2 12s3.6 6 10 6c1.2 0 2.2-.2 3.2-.5 M9.9 9.9a3 3 0 0 0 4.2 4.2',book:'M4 4h6a3 3 0 0 1 2 2v14a4 4 0 0 0-4-2H4z M20 4h-6a3 3 0 0 0-2 2v14a4 4 0 0 1 4-2h4z',lock:'M6 10h12v10H6z M8 10V7a4 4 0 0 1 8 0v3',shield:'m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6z m-4 9 3 3 5-6',flask:'M9 3h6 M10 3v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3 M8 14h8',leaf:'M20 4C9 2 3 8 6 16c7 4 14-1 14-12Z M5 21 16 9 M9 16v-5 M13 12h4',math:'M5 4h14v16H5z M8 8h8 M8 12h2 M14 12h2 M8 16h2 M14 16h2',atom:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6 M3 8c2-4 20 5 18 9S1 12 3 8 M3 17C1 13 19 4 21 8S5 21 3 17 M12 2c5 0 5 20 0 20S7 2 12 2',download:'M12 3v12 m-5-5 5 5 5-5 M4 16v5h16v-5',upload:'M12 16V4 m-5 5 5-5 5 5 M4 16v5h16v-5',plus:'M12 5v14 M5 12h14',search:'M10.5 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15 M16 16l5 5',rotate:'M4 10a8 8 0 1 1 1 8 M4 4v6h6',info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 11v6 M12 7v1',layout:'M3 4h18v16H3z M12 4v16 M6 8h3 M6 11h3 M15 8h3 M15 11h3',printer:'M6 9V3h12v6 M6 17H3v-8h18v8h-3 M6 14h12v7H6z M17 11h1',check:'m5 12 4 4L19 6','arrow-left':'m12 5-7 7 7 7 M5 12h15','chevron-left':'m15 5-7 7 7 7','chevron-right':'m9 5 7 7-7 7',edit:'m15 4 5 5 M4 20l5-1L21 7l-5-5L4 14z',trash:'M3 6h18 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7',file:'M6 3h8l5 5v13H6z M14 3v6h5 M9 13h7 M9 16h7',warning:'m12 3 10 18H2z M12 9v5 M12 17v1',
+    calendar:'M4 5h16v15H4z M8 3v4 M16 3v4 M4 9h16 M8 13h1 M12 13h1 M16 13h1 M8 16h1 M12 16h1',
+    history:'M3 12a9 9 0 1 1 2.7 6.4 M3 6v6h6 M12 7v5l3 2',
+    'sort-order':'M4 6h9 M4 12h7 M4 18h5 M19 5v14 m-3-3 3 3 3-3',
+    close:'m6 6 12 12 M18 6 6 18',
+    'chevron-up':'m5 15 7-7 7 7'
+  };
   const icon=name=>`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round"><path d="${iconPaths[name]||iconPaths.book}"/></svg>`;
   function icons(){document.querySelectorAll('[data-icon]').forEach(e=>e.outerHTML=icon(e.dataset.icon));}
   const subjects=[{"id":"chemistry","name":"化学","en":"CHEMISTRY","icon":"flask","color":"#718b69","bg":"#eef4e9"},{"id":"biology","name":"生物","en":"BIOLOGY","icon":"leaf","color":"#b49b60","bg":"#f8f3e6"},{"id":"math","name":"数学","en":"MATHEMATICS","icon":"math","color":"#8b8eaa","bg":"#f0eff7"},{"id":"physics","name":"物理","en":"PHYSICS","icon":"atom","color":"#b78a74","bg":"#f8f0ea"},{"id":"chinese","name":"语文","en":"CHINESE","icon":"book","color":"#7b8794","bg":"#f1f3f5"},{"id":"english","name":"英语","en":"ENGLISH","icon":"file","color":"#7b8794","bg":"#f1f3f5"}].map(s=>({...s,topics:NoteSchema.topics[s.id]}));
@@ -247,14 +253,35 @@
     const answerToggle=q.answer?`<button type="button" class="card-answer-toggle" aria-label="查看本题答案" aria-expanded="false" aria-controls="${answerId}">${icon('eye')}</button>`:'';
     return `<article class="question-card ${selected?'selected':''}"><div class="card-top"><label class="question-select"><input type="checkbox" data-select-id="${esc(q.id)}" aria-label="选择题目：${esc(NoteSchema.topicName(q.subject,q.topic))}" ${selected?'checked':''}><span>本次打印</span>${order?`<em class="selection-order">第 ${order} 题</em>`:``}</label><div class="tags"><span class="tag subject" style="${style(s)}">${s.name}</span><span class="tag entry-kind-tag">${q.kind==='note'?'笔记':'错题'}</span>${NoteSchema.questionSource(q)?`<span class="tag entry-kind-tag">${esc(NoteSchema.questionSource(q))}</span>`: ''}<span class="topic-tag" title="${esc(NoteSchema.topicName(q.subject,q.topic))}">${esc(NoteSchema.topicName(q.subject,q.topic))}</span></div><span class="card-status ${q.mastered?'mastered':''}">${q.mastered?'✓ 已掌握':'○ 待复习'}</span></div><div class="question-text">${richQuestion(q)}${questionOptionsHTML(q)}</div>${q.answer?`<div class="card-answer" id="${answerId}" tabindex="0"><b>答案</b><span class="card-answer-content">${richQuestion(q,'answer')}</span><span class="card-answer-placeholder">移到此处查看</span></div>`:''}<div class="card-bottom"><small>${q.demo?'示例题 · ':''}上传于 ${q.createdAt?new Date(q.createdAt).toLocaleDateString('zh-CN'):''}</small><div class="card-actions">${answerToggle}<button type="button" class="review-toggle" data-action="toggle-solution" data-id="${esc(q.id)}" aria-expanded="false" aria-controls="solution-${esc(q.id)}" title="展开或收起解析">${icon('book')}<span>解析</span><i class="chevron" aria-hidden="true"></i></button><label class="mastery-switch" title="点一下切换已掌握"><input type="checkbox" role="switch" class="mastery-toggle" data-mastery-id="${esc(q.id)}" aria-label="${esc(NoteSchema.topicName(q.subject,q.topic))}：已掌握" ${q.mastered?'checked':''}><span class="mastery-track" aria-hidden="true"></span><span class="mastery-label">${q.mastered?'已掌握':'待复习'}</span></label><button data-action="edit" data-id="${esc(q.id)}">${icon('edit')}编辑</button><button data-action="delete" data-id="${esc(q.id)}" class="delete" aria-label="删除题目">${icon('trash')}</button></div></div><div class="card-solution" id="solution-${esc(q.id)}" hidden><div class="solution-body">${solutionHTML(q)}</div></div></article>`;
   }
+  let stopListEndScroll=()=>{};
   function renderQuestionPage(pageItems){
+    stopListEndScroll();
     const list=$('question-list');
     if(!selectedSubject){list.innerHTML='';return;}
     const selectionOrder=new Map([...selectedIds].map((id,index)=>[id,index+1]));
     list.innerHTML=pageItems.length?pageItems.map(q=>questionCardHTML(q,selectionOrder.get(q.id)||0)).join(''):emptyStateHTML();
   }
+  function paginationPages(pageCount,page){
+    if(pageCount<=7)return Array.from({length:pageCount},(_,i)=>i+1);
+    if(page<=4)return [1,2,3,4,5,null,pageCount];
+    if(page>=pageCount-3)return [1,null,pageCount-4,pageCount-3,pageCount-2,pageCount-1,pageCount];
+    return [1,null,page-1,page,page+1,null,pageCount];
+  }
   function renderQuestionPagination(pageCount,itemCount){
-    $('question-pagination').innerHTML=selectedSubject&&pageCount>1?`<button type="button" data-page="${currentPage-1}" ${currentPage===1?'disabled':''}>上一页</button><span>第 ${currentPage} / ${pageCount} 页 · 共 ${itemCount} 道</span><button type="button" data-page="${currentPage+1}" ${currentPage===pageCount?'disabled':''}>下一页</button>`:'';
+    const pagination=$('question-pagination');
+    if(!selectedSubject||!itemCount){
+      pagination.innerHTML='';
+      return;
+    }
+    const pages=paginationPages(pageCount,currentPage).map(page=>page===null
+      ? '<span class="pagination-gap" aria-hidden="true">…</span>'
+      : `<button type="button" data-page="${page}" aria-label="第 ${page} 页"${page===currentPage?' aria-current="page"':''}>${page}</button>`
+    ).join('');
+    pagination.innerHTML=`<div class="pagination-pages">
+      <button type="button" data-page="${currentPage-1}" aria-label="上一页" title="上一页" ${currentPage===1?'disabled':''}>${icon('chevron-left')}</button>
+      ${pages}
+      <button type="button" data-page="${currentPage+1}" aria-label="下一页" title="下一页" ${currentPage===pageCount?'disabled':''}>${icon('chevron-right')}</button>
+    </div><span>共 ${itemCount} 道</span>`;
   }
 
   // 卡片内展开的解析内容：解析 + 方程式 + 备注
@@ -296,7 +323,17 @@
     renderSelection(items);
     if(refreshPreview)schedulePreview();
   }
-  $('question-pagination').onclick=e=>{const button=e.target.closest('[data-page]');if(!button||button.disabled)return;currentPage=Number(button.dataset.page);syncPageInURL();renderList(currentFilteredItems,false);if(mobileLayout.matches)$('question-list').scrollIntoView({block:'start'});};
+  $('question-pagination').onclick=event=>{
+    const button=event.target.closest('[data-page]');
+    if(!button||button.disabled)return;
+    const page=Number(button.dataset.page);
+    if(page===currentPage)return;
+    currentPage=page;
+    renderList(currentFilteredItems,false);
+    syncPageInURL();
+    if(event.detail===0)event.currentTarget.querySelector('[aria-current="page"]')?.focus({preventScroll:true});
+    stopListEndScroll=scrollToQuestionListEnd();
+  };
 
   /* ===== 30-mascot.js ===== */
 // 侧栏比格多栋表情与点击动效。
@@ -329,7 +366,8 @@
   /* ===== 40-selection.js ===== */
 // 状态/日期/类别筛选，以及逐题勾选与批量标记已掌握。
   function renderAll(){
-    selectedIds=new Set([...selectedIds].filter(id=>state.questions.some(q=>q.id===id)));
+    const validIds=new Set(state.questions.filter(q=>q.subject===selectedSubject).map(q=>q.id));
+    selectedIds=new Set([...selectedIds].filter(id=>validIds.has(id)));
     renderNav();
     if(renderReviewRoute())return;
     renderTopics();
@@ -339,6 +377,7 @@
   function selectSubject(s,push=true,keepPage=false){
     if(editing){toast('请先保存或取消当前编辑。');return;}
     uploadDateDialog.close();
+    $('print-history-dialog').close();
     if(selectedSubject!==s)selectedIds.clear();
     selectedSubject=s;
     if(!keepPage)currentPage=1;
@@ -1092,13 +1131,15 @@ $('status-menu-button').onclick=()=>{const menu=$('status-menu');if(!menu.hidden
 // 打印预览与保存设置的联动，以及富文本字段的定位工具。
   let previewJob, optimizePrintOrder=false;
   const optimizeButton=$('optimize-print-order');
+  const optimizeLabel=optimizeButton.querySelector('span');
   function updatePreview(force=false,showLastPage=false){
     clearTimeout(previewTimer);
     const items=editing?[draft()]:selectedSubject?selectedQuestions():[];
     const optimize=!editing&&items.length>1&&optimizePrintOrder;
+    $('print-history-button').hidden=editing||!selectedSubject;
     optimizeButton.disabled=editing||items.length<2;
     optimizeButton.setAttribute('aria-pressed',String(optimize));
-    optimizeButton.textContent=optimize?'恢复勾选顺序':'自动调整顺序';
+    optimizeLabel.textContent=optimize?'恢复勾选顺序':'自动调整顺序';
     const title=editing?subject($('f-subject').value).name+'错题专题集':titleFor();
     const key=JSON.stringify([title,state.settings,optimize,items.map(({id,subject,topic,question,answer,answerType,options,explanation,notes,equation,images})=>[
       id,subject,topic,question,answer,answerType,options,explanation,notes,equation,images
@@ -1116,9 +1157,10 @@ $('status-menu-button').onclick=()=>{const menu=$('status-menu');if(!menu.hidden
       showLastPage:showLastPage||(previewJob?.key===key&&previewJob.pending&&previewJob.showLastPage)
     };
     previewJob=job;
-    job.promise=Printer.render(items,state.settings,title,Object.fromEntries(subjects.map(s=>[s.id,s.name])),optimize).then(()=>{
+    job.promise=Printer.render(items,state.settings,title,Object.fromEntries(subjects.map(s=>[s.id,s.name])),optimize).then(questionIds=>{
       job.pending=false;
       if(previewJob===job&&job.showLastPage)Printer.last();
+      return questionIds;
     }).catch(error=>{
       if(previewJob!==job)return;
       previewJob=null;
@@ -1131,7 +1173,109 @@ $('status-menu-button').onclick=()=>{const menu=$('status-menu');if(!menu.hidden
     optimizePrintOrder=!optimizePrintOrder;
     updatePreview();
   };
-  $('prev-page').onclick=()=>Printer.previous();$('next-page').onclick=()=>Printer.next();window.addEventListener('resize',Printer.scale);window.addEventListener('resize',()=>{if(selectedSubject)renderTopics();});$('print-btn').onclick=async()=>{await updatePreview();if(!$('print-btn').disabled)window.print();};
+  $('prev-page').onclick=()=>Printer.previous();$('next-page').onclick=()=>Printer.next();window.addEventListener('resize',Printer.scale);window.addEventListener('resize',()=>{if(selectedSubject)renderTopics();});
+
+  const printButton=$('print-btn');
+  let printRequest;
+
+  async function savePrintRecord(subjectId,questionIds){
+    try{
+      const response=await fetch('/api/print-history',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','X-Zhixu-Local':'1'},
+        body:JSON.stringify({subject:subjectId,questionIds})
+      });
+      if(!response.ok)throw Error('打印记录保存失败');
+    }catch{
+      toast('打印记录保存失败。请检查本地服务连接。');
+    }
+  }
+
+  async function printSelection(){
+    const subjectId=selectedSubject;
+    const isDraft=editing;
+    const preview=updatePreview();
+    const questionIds=await preview;
+    if(printButton.disabled||!questionIds?.length||subjectId!==selectedSubject||
+      isDraft!==editing||updatePreview()!==preview)return;
+
+    const record=!isDraft&&subjectId?savePrintRecord(subjectId,questionIds):null;
+    window.print();
+    await record;
+  }
+  printButton.onclick=()=>{
+    if(printRequest)return;
+    printRequest=printSelection()
+      .catch(()=>toast('无法打开打印窗口。'))
+      .finally(()=>{printRequest=null;});
+  };
+
+  const printHistoryDialog=$('print-history-dialog');
+  const printHistoryList=$('print-history-list');
+  const printHistoryStatus=$('print-history-status');
+  const printHistoryTime=new Intl.DateTimeFormat('zh-CN',{
+    year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'
+  });
+  let printHistoryRequest;
+
+  function restorePrintRecord(record){
+    if(record.subject!==selectedSubject||editing)return;
+    const subjectIds=new Set(state.questions.filter(q=>q.subject===record.subject).map(q=>q.id));
+    selectedIds=new Set(record.questionIds.filter(id=>subjectIds.has(id)));
+    optimizePrintOrder=false;
+    renderList(currentFilteredItems,false);
+    updatePreview();
+    printHistoryDialog.close();
+
+    const skipped=record.questionIds.length-selectedIds.size;
+    if(!selectedIds.size)toast('这条记录的题目在当前学科已全部移除。');
+    else toast('已恢复 '+selectedIds.size+' 道题'+(skipped?'，跳过 '+skipped+' 道已移除的题。':'。'));
+  }
+
+  function printHistoryRow(record){
+    const item=document.createElement('li');
+    const button=document.createElement('button');
+    button.type='button';
+    const time=document.createElement('time');
+    time.dateTime=record.createdAt;
+    time.textContent=printHistoryTime.format(new Date(record.createdAt));
+    const count=document.createElement('span');
+    count.textContent=record.questionIds.length+' 道';
+    count.insertAdjacentHTML('beforeend',icon('chevron-right'));
+    button.append(time,count);
+    button.addEventListener('click',()=>restorePrintRecord(record));
+    item.append(button);
+    return item;
+  }
+
+  $('print-history-button').onclick=async()=>{
+    if(!selectedSubject||editing||printHistoryDialog.open)return;
+    const subjectId=selectedSubject;
+    const request=new AbortController();
+    printHistoryRequest?.abort();
+    printHistoryRequest=request;
+    $('print-history-title').textContent=subject(subjectId).name+'打印记录';
+    printHistoryStatus.textContent='正在读取打印记录…';
+    printHistoryList.replaceChildren();
+    printHistoryDialog.showModal();
+    try{
+      await printRequest;
+      const response=await fetch('/api/print-history?subject='+encodeURIComponent(subjectId),{signal:request.signal});
+      if(!response.ok)throw Error('无法读取打印记录。');
+      const {records}=await response.json();
+      if(request.signal.aborted||!printHistoryDialog.open)return;
+      printHistoryStatus.textContent=records.length?'点击一条记录，恢复当时的选题。':'本学科暂无打印记录。';
+      const rows=document.createDocumentFragment();
+      for(const record of records)rows.append(printHistoryRow(record));
+      printHistoryList.replaceChildren(rows);
+    }catch{
+      if(!request.signal.aborted&&printHistoryDialog.open)printHistoryStatus.textContent='打印记录读取失败。请关闭后重试。';
+    }
+  };
+  $('print-history-close').onclick=()=>printHistoryDialog.close();
+  printHistoryDialog.addEventListener('close',()=>{
+    if(!printHistoryDialog.open)printHistoryRequest?.abort();
+  });
   const previewCanvas = $('preview-canvas');
   const previewDialog = $('pdf-preview-dialog');
   const previewDialogBody = $('pdf-preview-dialog-body');
@@ -1479,6 +1623,24 @@ let scrollPaused = false;
 function listScrollTarget() {
   return mobileLayout.matches ? window : document.querySelector('.workspace');
 }
+// 翻页后随题图加载贴住列表底部，用户开始操作时停止跟随。
+function scrollToQuestionListEnd() {
+  const panel=$('collection-panel');
+  const align=()=>panel.scrollIntoView({block:'end',inline:'nearest',behavior:'instant'});
+  align();
+
+  const interaction=new AbortController();
+  const resize=new ResizeObserver(align);
+  resize.observe(panel);
+  function stop() {
+    resize.disconnect();
+    interaction.abort();
+  }
+  for(const type of ['wheel','touchstart','pointerdown','keydown']){
+    window.addEventListener(type,stop,{capture:true,passive:true,signal:interaction.signal});
+  }
+  return stop;
+}
 function saveScrollPosition(force = false) {
   if ((scrollPaused && !force) || !selectedSubject) return;
   const target = listScrollTarget();
@@ -1532,6 +1694,7 @@ function initMobileLayout(){
   const controls=$('batch-selection-tools'),reset=$('reset-filter');
   if(!more||!toolbar||!openPreview||!heading||!controls||!reset)return;
   const summary=more.querySelector('summary');
+  const previewLabel=openPreview.querySelector('span');
   const moves=[
     [heading,$('mobile-primary-tools')],
     [controls,$('mobile-batch-tools')],
@@ -1540,7 +1703,7 @@ function initMobileLayout(){
 
   function setPreview(open){
     document.body.classList.toggle('mobile-preview-open',open);
-    openPreview.textContent=open?'收起打印预览':'打印预览与设置';
+    previewLabel.textContent=open?'收起打印预览':'打印预览与设置';
     openPreview.setAttribute('aria-expanded',String(open));
   }
   function layout(){

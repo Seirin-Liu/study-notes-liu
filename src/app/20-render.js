@@ -101,14 +101,35 @@
     const answerToggle=q.answer?`<button type="button" class="card-answer-toggle" aria-label="查看本题答案" aria-expanded="false" aria-controls="${answerId}">${icon('eye')}</button>`:'';
     return `<article class="question-card ${selected?'selected':''}"><div class="card-top"><label class="question-select"><input type="checkbox" data-select-id="${esc(q.id)}" aria-label="选择题目：${esc(NoteSchema.topicName(q.subject,q.topic))}" ${selected?'checked':''}><span>本次打印</span>${order?`<em class="selection-order">第 ${order} 题</em>`:``}</label><div class="tags"><span class="tag subject" style="${style(s)}">${s.name}</span><span class="tag entry-kind-tag">${q.kind==='note'?'笔记':'错题'}</span>${NoteSchema.questionSource(q)?`<span class="tag entry-kind-tag">${esc(NoteSchema.questionSource(q))}</span>`: ''}<span class="topic-tag" title="${esc(NoteSchema.topicName(q.subject,q.topic))}">${esc(NoteSchema.topicName(q.subject,q.topic))}</span></div><span class="card-status ${q.mastered?'mastered':''}">${q.mastered?'✓ 已掌握':'○ 待复习'}</span></div><div class="question-text">${richQuestion(q)}${questionOptionsHTML(q)}</div>${q.answer?`<div class="card-answer" id="${answerId}" tabindex="0"><b>答案</b><span class="card-answer-content">${richQuestion(q,'answer')}</span><span class="card-answer-placeholder">移到此处查看</span></div>`:''}<div class="card-bottom"><small>${q.demo?'示例题 · ':''}上传于 ${q.createdAt?new Date(q.createdAt).toLocaleDateString('zh-CN'):''}</small><div class="card-actions">${answerToggle}<button type="button" class="review-toggle" data-action="toggle-solution" data-id="${esc(q.id)}" aria-expanded="false" aria-controls="solution-${esc(q.id)}" title="展开或收起解析">${icon('book')}<span>解析</span><i class="chevron" aria-hidden="true"></i></button><label class="mastery-switch" title="点一下切换已掌握"><input type="checkbox" role="switch" class="mastery-toggle" data-mastery-id="${esc(q.id)}" aria-label="${esc(NoteSchema.topicName(q.subject,q.topic))}：已掌握" ${q.mastered?'checked':''}><span class="mastery-track" aria-hidden="true"></span><span class="mastery-label">${q.mastered?'已掌握':'待复习'}</span></label><button data-action="edit" data-id="${esc(q.id)}">${icon('edit')}编辑</button><button data-action="delete" data-id="${esc(q.id)}" class="delete" aria-label="删除题目">${icon('trash')}</button></div></div><div class="card-solution" id="solution-${esc(q.id)}" hidden><div class="solution-body">${solutionHTML(q)}</div></div></article>`;
   }
+  let stopListEndScroll=()=>{};
   function renderQuestionPage(pageItems){
+    stopListEndScroll();
     const list=$('question-list');
     if(!selectedSubject){list.innerHTML='';return;}
     const selectionOrder=new Map([...selectedIds].map((id,index)=>[id,index+1]));
     list.innerHTML=pageItems.length?pageItems.map(q=>questionCardHTML(q,selectionOrder.get(q.id)||0)).join(''):emptyStateHTML();
   }
+  function paginationPages(pageCount,page){
+    if(pageCount<=7)return Array.from({length:pageCount},(_,i)=>i+1);
+    if(page<=4)return [1,2,3,4,5,null,pageCount];
+    if(page>=pageCount-3)return [1,null,pageCount-4,pageCount-3,pageCount-2,pageCount-1,pageCount];
+    return [1,null,page-1,page,page+1,null,pageCount];
+  }
   function renderQuestionPagination(pageCount,itemCount){
-    $('question-pagination').innerHTML=selectedSubject&&pageCount>1?`<button type="button" data-page="${currentPage-1}" ${currentPage===1?'disabled':''}>上一页</button><span>第 ${currentPage} / ${pageCount} 页 · 共 ${itemCount} 道</span><button type="button" data-page="${currentPage+1}" ${currentPage===pageCount?'disabled':''}>下一页</button>`:'';
+    const pagination=$('question-pagination');
+    if(!selectedSubject||!itemCount){
+      pagination.innerHTML='';
+      return;
+    }
+    const pages=paginationPages(pageCount,currentPage).map(page=>page===null
+      ? '<span class="pagination-gap" aria-hidden="true">…</span>'
+      : `<button type="button" data-page="${page}" aria-label="第 ${page} 页"${page===currentPage?' aria-current="page"':''}>${page}</button>`
+    ).join('');
+    pagination.innerHTML=`<div class="pagination-pages">
+      <button type="button" data-page="${currentPage-1}" aria-label="上一页" title="上一页" ${currentPage===1?'disabled':''}>${icon('chevron-left')}</button>
+      ${pages}
+      <button type="button" data-page="${currentPage+1}" aria-label="下一页" title="下一页" ${currentPage===pageCount?'disabled':''}>${icon('chevron-right')}</button>
+    </div><span>共 ${itemCount} 道</span>`;
   }
 
   // 卡片内展开的解析内容：解析 + 方程式 + 备注
@@ -150,4 +171,14 @@
     renderSelection(items);
     if(refreshPreview)schedulePreview();
   }
-  $('question-pagination').onclick=e=>{const button=e.target.closest('[data-page]');if(!button||button.disabled)return;currentPage=Number(button.dataset.page);syncPageInURL();renderList(currentFilteredItems,false);if(mobileLayout.matches)$('question-list').scrollIntoView({block:'start'});};
+  $('question-pagination').onclick=event=>{
+    const button=event.target.closest('[data-page]');
+    if(!button||button.disabled)return;
+    const page=Number(button.dataset.page);
+    if(page===currentPage)return;
+    currentPage=page;
+    renderList(currentFilteredItems,false);
+    syncPageInURL();
+    if(event.detail===0)event.currentTarget.querySelector('[aria-current="page"]')?.focus({preventScroll:true});
+    stopListEndScroll=scrollToQuestionListEnd();
+  };

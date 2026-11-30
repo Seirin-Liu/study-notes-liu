@@ -7,6 +7,21 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {LocalStore} from './lib/store.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
+const isLocalJson=req=>req.headers['x-zhixu-local']==='1'&&req.headers['content-type']?.startsWith('application/json');
+async function readJson(req,limit,limitMessage){
+ const chunks=[];
+ let size=0;
+ for await(const chunk of req.iterator({destroyOnReturn:false})){
+  size+=chunk.length;
+  if(size>limit){
+   req.resume();
+   throw Object.assign(Error(limitMessage),{status:413});
+  }
+  chunks.push(chunk);
+ }
+ try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}
+ catch{throw Object.assign(Error('JSON 解析失败。'),{status:400});}
+}
 export function createApp({dataDirectory=process.env.ZHIXU_DATA_DIR||path.join(root,'data'),store=new LocalStore(dataDirectory),lan}={}){
  const subnet=lan?new BlockList():null;
  if(lan)subnet.addSubnet(lan.address,lan.prefix);
@@ -38,12 +53,20 @@ export function createApp({dataDirectory=process.env.ZHIXU_DATA_DIR||path.join(r
     await fs.mkdir(dir,{recursive:true});await fs.writeFile(path.join(dir,file),bytes,{flag:'wx'});
     return send(201,{file});
    }
+   if(url.pathname==='/api/print-history'){
+    if(req.method==='GET')return send(200,{records:await store.readPrintHistory(url.searchParams.get('subject'))});
+    if(req.method==='POST'){
+     if(!isLocalJson(req))return send(403,{error:'本地保存请求格式不正确。'});
+     const data=await readJson(req,300*1024,'打印记录请求超过 300 KB。');
+     return send(201,await store.savePrintRecord(data));
+    }
+    return send(405,{error:'不支持的请求方法。'});
+   }
    if(url.pathname==='/api/library'){
     if(req.method==='GET')return send(200,url.searchParams.has('sync')?await store.readForSync(url.searchParams.get('sync')):await store.read());
     if(req.method==='PUT'||req.method==='PATCH'){
-     if(req.headers['x-zhixu-local']!=='1'||!req.headers['content-type']?.startsWith('application/json'))return send(403,{error:'本地保存请求格式不正确。'});
-     let body='';for await(const chunk of req){body+=chunk;if(Buffer.byteLength(body)>10*1024*1024)return send(413,{error:'题库文件超过 10 MB。'});}
-     let data;try{data=JSON.parse(body);}catch{return send(400,{error:'JSON 解析失败。'});}
+     if(!isLocalJson(req))return send(403,{error:'本地保存请求格式不正确。'});
+     const data=await readJson(req,10*1024*1024,'题库文件超过 10 MB。');
      const revision=req.headers['if-match'];
      if(req.method==='PUT')return send(200,await store.save(data,revision));
      if(data?.question)return send(200,await store.saveQuestion(data.question,revision));
