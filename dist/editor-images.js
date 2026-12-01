@@ -259,9 +259,30 @@
         file, alt, ...(placement ? {placement} : {}), ...(preview && source ? {preview: source} : {})
       }));
     }
+    pendingFiles() {
+      return this.items.filter(item => item.pending).map(item => [item.file, item.pending]);
+    }
+
+    async restoreDraftImages(images, files) {
+      return Promise.all(images.map(async item => {
+        const pending = files.get(item.file);
+        if (!pending) return item;
+        return {...item, pending, preview: await this.readPreview(pending)};
+      }));
+    }
+
+    readPreview(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(Error('读取图片失败'));
+        reader.readAsDataURL(file);
+      });
+    }
+
     dirty() { return this.original !== JSON.stringify(this.images()); }
     message(text) { $('image-message').textContent = text; }
-    changed() { this.message('图片更改尚未保存，请点击“保存到本地”。'); this.onChange(); }
+    changed() { this.message('图片更改尚未保存，请点击“保存到本地”。'); return this.onChange(); }
     label(index) { return '图片' + (index + 1) + '-' + (this.items[index].alt || '未命名'); }
     source(item) { return item.preview || '/assets/' + encodeURIComponent(this.questionId) + '/' + encodeURIComponent(item.file); }
 
@@ -286,19 +307,17 @@
       if (file.size > 10 * 1024 * 1024) throw Error('单张图片不能超过10 MB。');
       if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw Error('请选择PNG、JPEG或WebP图片。');
       if (index === undefined && this.items.length >= 20) throw Error('每道题最多20张图片。');
-      const preview = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(Error('读取图片失败'));
-        reader.readAsDataURL(file);
-      });
+      const items = this.items;
+      const previous = items[index];
+      const preview = await this.readPreview(file);
       await new Promise((resolve, reject) => {
         const image = new Image();
         image.onload = resolve;
         image.onerror = () => reject(Error('图片无法解码，请换一张图片'));
         image.src = preview;
       });
-      const previous = this.items[index];
+      if (this.items !== items || (index !== undefined && (!previous || items[index] !== previous))) return;
+      if (index === undefined && items.length >= 20) throw Error('每道题最多20张图片。');
       const item = {
         file: 'pending-' + Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('') + '.' + ({'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp'}[file.type]),
         alt: preserveName && previous ? previous.alt : file.name.replace(/\.[^.]+$/, '').slice(0, 180) || '未命名',
@@ -306,8 +325,8 @@
       };
       if (index === undefined) this.items.push(item);
       else { this.items[index] = item; this.marker(previous.file, item.file); }
-      this.render();
-      this.changed();
+      await this.changed();
+      if (this.items === items) this.render();
     }
 
     render() {

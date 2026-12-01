@@ -3,6 +3,7 @@ node_modules/
 .sites-runtime/
 data/history/
 data/print-history/
+data/review-history/
 data/subjects/
 data/*.tmp
 *.zip

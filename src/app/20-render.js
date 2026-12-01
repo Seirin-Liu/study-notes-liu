@@ -19,12 +19,11 @@
     return librarySummary={bySubject,wrongBySubject,topicCounts,topics,byDay};
   }
   function renderNav(){document.body.classList.toggle('subject-selected',!!selectedSubject);document.body.classList.toggle('overview-mode',!selectedSubject);{const t=$('page-title');if(t)t.textContent=selectedSubject?subject(selectedSubject).name+'错题':'';const ti=$('page-title-icon');if(ti)ti.innerHTML=selectedSubject?icon(subject(selectedSubject).icon):'';}const reviewNav=$('review-nav');const {bySubject}=summarizeLibrary();$('subject-nav').innerHTML=`<button class="nav-item ${selectedSubject?'':'active'}" data-subject=""><span>${icon('book')}题库总览</span><small>${state.questions.length}</small></button>`+subjects.map(s=>`<button class="nav-item ${selectedSubject===s.id?'active':''}" data-subject="${s.id}"><span>${icon(s.icon)}${s.name}</span><small>${bySubject.get(s.id)||0}</small></button>`).join('');$('subject-nav').append(reviewNav);}
-  function renderTopics(){const optionsByTopic=(selectedSubject?[subject(selectedSubject)]:subjects).flatMap(s=>s.topics.map(id=>[id,NoteSchema.topicName(s.id,id)]));const topics=optionsByTopic.map(([id])=>id);topicFilters=new Set([...topicFilters].filter(t=>topics.includes(t)));const options=$('topic-options-filter');options.classList.remove('expanded');options.innerHTML=topics.length?optionsByTopic.map(([t,name])=>`<label class="topic-option"><input type="checkbox" value="${esc(t)}" ${topicFilters.has(t)?'checked':''}><span>${esc(name)}</span></label>`).join(''):'<span class="no-topics">暂无题目类别</span>';const hasMore=options.scrollHeight>options.clientHeight+1;options.classList.toggle('expanded',topicsExpanded);const toggle=$('topic-expand');toggle.hidden=!hasMore;toggle.textContent=topicsExpanded?'收起类别':'展开全部类别';toggle.setAttribute('aria-expanded',String(topicsExpanded));$('topic-summary').textContent=topicFilters.size?`已选 ${topicFilters.size} 类`:'全部类别';}
   function dailyUploadChart(byDay){const days=Array.from({length:30},(_,i)=>{const date=new Date();date.setHours(12,0,0,0);date.setDate(date.getDate()-(29-i));const key=localDate(date);return {key,count:byDay.get(key)||0};});const max=Math.max(1,...days.map(day=>day.count));const total=days.reduce((sum,day)=>sum+day.count,0);return `<section class="daily-chart" aria-label="近 30 天每日上传记录数量"><div class="chart-heading"><div><h3>每日上传</h3><p>近 30 天 · 含错题与笔记</p></div><span>${total} 条新记录</span></div><div class="daily-bars" data-overview-plot role="img" aria-label="${days.map(day=>`${day.key}：${day.count} 道`).join('；')}">${days.map((day,i)=>`<div class="daily-day" data-chart-hint="${day.key} · ${day.count} 条"><div class="daily-bar-track"><span class="daily-bar ${day.count?'has-data':''}" style="height:${day.count?Math.max(8,Math.round(day.count/max*100)):3}%"></span></div><span class="daily-tick">${i===0||i===9||i===19||i===29?esc(day.key.slice(5)):''}</span></div>`).join('')}<span class="overview-chart-tooltip" aria-hidden="true" hidden></span></div></section>`;}
   // Two different situations, two different messages: a subject that holds no
   // questions at all needs an entry point, not advice about filters.
   function hasActiveFilter(){
-    return !!(query||topicFilters.size||kindFilter||statusFilter||dateFrom||dateTo||todayMode);
+    return !!(query||topicFilters.size||kindFilter||statusFilter||dateFrom||dateTo);
   }
   function emptyStateHTML(){
     const name=selectedSubject?subject(selectedSubject).name:'这里';
@@ -87,19 +86,56 @@
   }
   $('overview').addEventListener('pointermove',updateOverviewChartTooltip);
   $('overview').addEventListener('pointerleave',updateOverviewChartTooltip);
+  let overviewVisible=false, reviewStatsRequest;
+  let overviewReviewText='正在读取复习记录…';
+
+  async function refreshOverviewReview(){
+    if(!overviewVisible||document.hidden||reviewStatsRequest)return;
+    const request=new AbortController();
+    reviewStatsRequest=request;
+    const timeout=setTimeout(()=>request.abort(),10000);
+    let text;
+    try{
+      const response=await fetch('/api/review-stats',{signal:request.signal});
+      if(!response.ok)throw Error('读取复习统计失败');
+      const totals=await response.json();
+      text=`${totals.sessions} 轮复习 · 已作答 ${totals.answered} 道 · ${reviewAccuracy(totals)}`;
+    }catch{
+      text='暂时无法读取复习记录。';
+    }finally{clearTimeout(timeout);}
+    if(reviewStatsRequest!==request)return;
+    reviewStatsRequest=undefined;
+    overviewReviewText=text;
+    const summary=$('overview').querySelector('[data-overview-review]');
+    if(summary)summary.textContent=text;
+  }
+
+  function reviewStatsChanged(){
+    reviewStatsRequest?.abort();
+    reviewStatsRequest=undefined;
+    refreshOverviewReview();
+  }
+
+  document.addEventListener('visibilitychange',refreshOverviewReview);
+  window.addEventListener('pageshow',event=>{
+    if(event.persisted)refreshOverviewReview();
+  });
   function renderOverview(){
     const overview=$('overview');
-    overview.hidden=!!selectedSubject;
-    if(selectedSubject)return;
+    const entering=!overviewVisible&&!selectedSubject;
+    overviewVisible=!selectedSubject;
+    overview.hidden=!overviewVisible;
+    if(!overviewVisible)return;
     const {bySubject,wrongBySubject,topicCounts,topics,byDay}=summarizeLibrary();
     const maxTopic=topics[0]?.count||1;
-    overview.innerHTML=`${dailyUploadChart(byDay)}<div class="overview-breakdown"><section class="category-chart"><div class="chart-heading"><div><h3>错题类别</h3><p>按专题统计错题数量</p></div><span>${topicCounts.size} 个类别</span></div>${topics.length?`<div class="chart-rows">${topics.map(x=>`<div class="chart-row"><span class="chart-subject">${subject(x.subject).name}</span><span class="chart-topic" title="${esc(x.topic)}">${esc(x.topic)}</span><span class="chart-track"><i style="width:${Math.max(8,Math.round(x.count/maxTopic*100))}%"></i></span><b>${x.count}</b></div>`).join('')}</div>`:'<p class="chart-empty">录入题目后会显示类别统计</p>'}</section>${subjectPieChart(wrongBySubject)}</div><div class="overview-grid">${subjects.map(s=>`<button data-subject="${s.id}" class="overview-card"><span>${icon(s.icon)} ${s.name}</span><strong>${bySubject.get(s.id)||0}</strong><small>查看题目 →</small></button>`).join('')}</div>`;
+    overview.innerHTML=`<section class="category-chart overview-review"><div class="chart-heading"><h3>复习统计</h3><a href="/review">前往复习 →</a></div><p role="status" data-overview-review>${esc(overviewReviewText)}</p></section>${dailyUploadChart(byDay)}<div class="overview-breakdown"><section class="category-chart"><div class="chart-heading"><div><h3>错题类别</h3><p>按专题统计错题数量</p></div><span>${topicCounts.size} 个类别</span></div>${topics.length?`<div class="chart-rows">${topics.map(x=>`<div class="chart-row"><span class="chart-subject">${subject(x.subject).name}</span><span class="chart-topic" title="${esc(x.topic)}">${esc(x.topic)}</span><span class="chart-track"><i style="width:${Math.max(8,Math.round(x.count/maxTopic*100))}%"></i></span><b>${x.count}</b></div>`).join('')}</div>`:'<p class="chart-empty">录入题目后会显示类别统计</p>'}</section>${subjectPieChart(wrongBySubject)}</div><div class="overview-grid">${subjects.map(s=>`<button data-subject="${s.id}" class="overview-card"><span>${icon(s.icon)} ${s.name}</span><strong>${bySubject.get(s.id)||0}</strong><small>查看题目 →</small></button>`).join('')}</div>`;
+    if(entering)refreshOverviewReview();
   }
   function questionCardHTML(q,order){
     const s=subject(q.subject),selected=order>0;
     const answerId='list-answer-'+esc(q.id);
     const answerToggle=q.answer?`<button type="button" class="card-answer-toggle" aria-label="查看本题答案" aria-expanded="false" aria-controls="${answerId}">${icon('eye')}</button>`:'';
-    return `<article class="question-card ${selected?'selected':''}"><div class="card-top"><label class="question-select"><input type="checkbox" data-select-id="${esc(q.id)}" aria-label="选择题目：${esc(NoteSchema.topicName(q.subject,q.topic))}" ${selected?'checked':''}><span>本次打印</span>${order?`<em class="selection-order">第 ${order} 题</em>`:``}</label><div class="tags"><span class="tag subject" style="${style(s)}">${s.name}</span><span class="tag entry-kind-tag">${q.kind==='note'?'笔记':'错题'}</span>${NoteSchema.questionSource(q)?`<span class="tag entry-kind-tag">${esc(NoteSchema.questionSource(q))}</span>`: ''}<span class="topic-tag" title="${esc(NoteSchema.topicName(q.subject,q.topic))}">${esc(NoteSchema.topicName(q.subject,q.topic))}</span></div><span class="card-status ${q.mastered?'mastered':''}">${q.mastered?'✓ 已掌握':'○ 待复习'}</span></div><div class="question-text">${richQuestion(q)}${questionOptionsHTML(q)}</div>${q.answer?`<div class="card-answer" id="${answerId}" tabindex="0"><b>答案</b><span class="card-answer-content">${richQuestion(q,'answer')}</span><span class="card-answer-placeholder">移到此处查看</span></div>`:''}<div class="card-bottom"><small>${q.demo?'示例题 · ':''}上传于 ${q.createdAt?new Date(q.createdAt).toLocaleDateString('zh-CN'):''}</small><div class="card-actions">${answerToggle}<button type="button" class="review-toggle" data-action="toggle-solution" data-id="${esc(q.id)}" aria-expanded="false" aria-controls="solution-${esc(q.id)}" title="展开或收起解析">${icon('book')}<span>解析</span><i class="chevron" aria-hidden="true"></i></button><label class="mastery-switch" title="点一下切换已掌握"><input type="checkbox" role="switch" class="mastery-toggle" data-mastery-id="${esc(q.id)}" aria-label="${esc(NoteSchema.topicName(q.subject,q.topic))}：已掌握" ${q.mastered?'checked':''}><span class="mastery-track" aria-hidden="true"></span><span class="mastery-label">${q.mastered?'已掌握':'待复习'}</span></label><button data-action="edit" data-id="${esc(q.id)}">${icon('edit')}编辑</button><button data-action="delete" data-id="${esc(q.id)}" class="delete" aria-label="删除题目">${icon('trash')}</button></div></div><div class="card-solution" id="solution-${esc(q.id)}" hidden><div class="solution-body">${solutionHTML(q)}</div></div></article>`;
+    return `<article class="question-card ${selected?'selected':''}"><div class="card-top"><label class="question-select"><input type="checkbox" data-select-id="${esc(q.id)}" aria-label="选择题目：${esc(NoteSchema.topicName(q.subject,q.topic))}" ${selected?'checked':''}><span>本次打印</span>${order?`<em class="selection-order">第 ${order} 题</em>`:``}</label><div class="tags"><span class="tag subject" style="${style(s)}">${s.name}</span><span class="tag entry-kind-tag">${q.kind==='note'?'笔记':'错题'}</span>${NoteSchema.questionSource(q)?`<span class="tag entry-kind-tag">${esc(NoteSchema.questionSource(q))}</span>`: ''}<span class="topic-tag" title="${esc(NoteSchema.topicName(q.subject,q.topic))}">${esc(NoteSchema.topicName(q.subject,q.topic))}</span></div><span class="card-status ${q.mastered?'mastered':''}">${q.mastered?'✓ 已掌握':'○ 待复习'}</span></div><div class="question-text">${richQuestion(q)}${questionOptionsHTML(q)}</div>${q.answer?`<div class="card-answer" id="${answerId}" tabindex="0"><b>答案</b><span class="card-answer-content">${richQuestion(q,'answer')}</span><span class="card-answer-placeholder">移到此处查看</span></div>`:''}<div class="card-bottom"><small>${q.demo?'示例题 · ':''}上传于 ${q.createdAt?new Date(q.createdAt).toLocaleDateString('zh-CN'):''}</small><div class="card-actions">${answerToggle}<button type="button" class="review-toggle" data-action="toggle-solution" data-id="${esc(q.id)}" aria-expanded="false" aria-controls="solution-${esc(q.id)}" title="展开或收起解析">${icon('book')}<span>解析</span><i class="chevron" aria-hidden="true"></i></button><label class="mastery-switch" title="点一下切换已掌握"><input type="checkbox" role="switch" class="mastery-toggle" data-mastery-id="${esc(q.id)}" aria-label="${esc(NoteSchema.topicName(q.subject,q.topic))}：已掌握" ${q.mastered?'checked':''}><span class="mastery-track" aria-hidden="true"></span><span class="mastery-label">${q.mastered?'已掌握':'待复习'}</span></label><button data-action="edit" data-id="${esc(q.id)}">${icon('edit')}编辑</button><button data-action="delete" data-id="${esc(q.id)}" class="delete" aria-label="删除题目">${icon('trash')}</button></div></div><div class="card-solution" id="solution-${esc(q.id)}" hidden><div class="solution-body"></div></div></article>`;
   }
   let stopListEndScroll=()=>{};
   function renderQuestionPage(pageItems){
@@ -133,6 +169,14 @@
   }
 
   // 卡片内展开的解析内容：解析 + 方程式 + 备注
+  const solutionCache=new WeakMap();
+  function revealCardSolution(panel,question){
+    const body=panel.querySelector('.solution-body');
+    if(!body.childElementCount){
+      if(!solutionCache.has(question))solutionCache.set(question,solutionHTML(question));
+      body.innerHTML=solutionCache.get(question);
+    }
+  }
   function solutionHTML(q){
     const parts=[];
     if(q.explanation)parts.push(`<section><h4>解析</h4><div>${richQuestion(q,'explanation')}</div></section>`);
@@ -156,14 +200,11 @@
   let currentFilteredItems=[];
   function renderList(items=filtered(),refreshPreview=true){
     currentFilteredItems=items;
-    for(const button of $('entry-kind-filter').querySelectorAll('[data-entry-kind]')){
-      const active=button.dataset.entryKind===kindFilter;
-      button.classList.toggle('active',active);
-      button.setAttribute('aria-pressed',String(active));
-    }
+    renderFilterSummary();
     const {pageNumber,pageCount,pageItems}=paginateQuestions(items,currentPage);
     currentPage=pageNumber;
-    $('collection-title').textContent=selectedSubject?'题目筛选':'题库概况 · '+state.questions.length+' 条记录';
+    const heading={question:'错题',note:'笔记'}[kindFilter]||'全部题目';
+    $('collection-title').textContent=selectedSubject?heading:'题库概况 · '+state.questions.length+' 条记录';
     $('collection-count').textContent=selectedSubject?items.length+' 道':'';
     renderOverview();
     renderQuestionPage(pageItems);

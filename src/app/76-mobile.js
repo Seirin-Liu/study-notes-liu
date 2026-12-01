@@ -3,14 +3,13 @@ const mobileLayout=matchMedia('screen and (max-width: 640px)');
 function initMobileLayout(){
   const more=$('mobile-more'),toolbar=$('mobile-toolbar'),openPreview=$('mobile-show-preview');
   const heading=document.querySelector('.right-rail > .heading-tools');
-  const controls=$('batch-selection-tools'),reset=$('reset-filter');
-  if(!more||!toolbar||!openPreview||!heading||!controls||!reset)return;
+  const controls=$('batch-selection-tools');
+  if(!more||!toolbar||!openPreview||!heading||!controls)return;
   const summary=more.querySelector('summary');
   const previewLabel=openPreview.querySelector('span');
   const moves=[
     [heading,$('mobile-primary-tools')],
-    [controls,$('mobile-batch-tools')],
-    [reset,$('mobile-batch-tools')]
+    [controls,$('mobile-batch-tools')]
   ].map(([element,destination])=>({element,destination,parent:element.parentNode,next:element.nextSibling}));
 
   function setPreview(open){
@@ -25,7 +24,6 @@ function initMobileLayout(){
       if(mobileLayout.matches)destination.append(element);
       else parent.insertBefore(element,next);
     }
-    if(selectedSubject)renderTopics();
     requestAnimationFrame(Printer.scale);
   }
   openPreview.onclick=()=>{

@@ -7,6 +7,7 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {LocalStore} from '../lib/store.mjs';
+import {ReviewStore} from '../lib/review-store.mjs';
 import {Formula,Schema,formulaErrors} from '../lib/formula-engine.mjs';
 import {createApp} from '../server.mjs';
 const rawFixture=JSON.parse(await fs.readFile(new URL('../data/questions.json',import.meta.url),'utf8'));
@@ -282,4 +283,216 @@ test('print history keeps subject and selection order across app instances and d
   await new Promise(resolve=>server.close(resolve));
   await t.cleanup();
  }
+});
+
+test('review history keeps the selected order, position and grades across service restarts',async()=>{
+ const t=await temporary();
+ const question=(id,topic,fields={})=>({id,subject:'math',topic,question:id,answer:'参考答案',...fields});
+ const questions=[
+  question('choice','math-sequences',{answerType:'single-choice',answer:'B',options:{A:'甲',B:'乙',C:'丙',D:'丁'}}),
+  question('text','math-functions-derivatives'),
+  question('judgment','math-sequences',{answerType:'judgment',answer:'正确'}),
+  question('other','math-trigonometry'),
+  question('note','math-sequences',{kind:'note'})
+ ];
+ await fs.writeFile(t.store.file,JSON.stringify({version:2,questions}));
+ const bank=await t.store.read();
+ const session={
+  id:'review-1',subject:'math',topics:['math-sequences','math-functions-derivatives'],
+  order:'sequential',questionIds:['judgment','choice','text']
+ };
+ const headers={'Content-Type':'application/json','X-Zhixu-Local':'1'};
+ let server,url;
+ async function startServer(){
+  server=createApp({dataDirectory:t.directory});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  url='http://127.0.0.1:'+server.address().port+'/api/review-sessions';
+ }
+ async function stopServer(){
+  const previous=server;
+  server=null;
+  await new Promise(resolve=>{previous.close(resolve);previous.closeAllConnections();});
+ }
+ const request=(method,suffix,payload,requestHeaders=headers)=>fetch(url+suffix,{
+  method,headers:requestHeaders,body:JSON.stringify(payload)
+ });
+ const stats=async()=>{
+  const response=await fetch(url.replace('/review-sessions','/review-stats'));
+  assert.equal(response.status,200);
+  return response.json();
+ };
+ const syncLibrary=()=>fetch(url.replace('/review-sessions','/library')+'?sync=');
+ const answer=(questionId,choice,answerType,correctAnswer)=>request('PATCH','/review-1',{questionId,choice,answerType,correctAnswer});
+ await startServer();
+
+ try{
+  assert.deepEqual(await (await fetch(url)).json(),{records:[]});
+  assert.deepEqual(await stats(),{sessions:0,answered:0,correct:0});
+  const initialSync=await syncLibrary();
+  const initialRevision=initialSync.headers.get('X-Zhixu-Review-Revision');
+  const syncToken=(await initialSync.json()).syncToken;
+  assert(initialRevision);
+  assert.equal((await request('POST','',session,{'Content-Type':'application/json'})).status,403);
+  for(const questionId of ['note','other']){
+   assert.equal((await request('POST','',{...session,questionIds:[questionId]})).status,409);
+  }
+  assert.equal((await request('POST','',{...session,topics:['en-grammar']})).status,422);
+  const created=await request('POST','',session);
+  assert.equal(created.status,201);
+  const initial=await created.json();
+  assert.deepEqual(initial.questionIds,session.questionIds);
+  assert.equal(initial.position,0);
+  assert.equal(initial.answered,0);
+  assert.deepEqual(await stats(),{sessions:1,answered:0,correct:0});
+  const afterCreate=await fetch(url.replace('/review-sessions','/library')+'?sync='+encodeURIComponent(syncToken));
+  assert.equal((await afterCreate.json()).unchanged,true);
+  assert.notEqual(afterCreate.headers.get('X-Zhixu-Review-Revision'),initialRevision);
+  assert.equal((await request('PATCH','/review-1',{position:3})).status,422);
+  assert.equal((await answer('choice','B','single-choice','C')).status,409);
+  const graded=await Promise.all([
+   answer('judgment','错误','judgment','正确'),answer('choice','B','single-choice','B')
+  ]);
+  for(const response of graded)assert.equal(response.status,200);
+  const duplicate=await (await answer('choice','A','single-choice','B')).json();
+  assert.equal(duplicate.answered,2);
+  assert.equal(duplicate.correct,1);
+  assert.deepEqual(duplicate.responses.find(entry=>entry.questionId==='choice'),{
+   questionId:'choice',choice:'B',correct:true,correctAnswer:'B'
+  });
+  assert.deepEqual(await stats(),{sessions:1,answered:2,correct:1});
+  const gradedRevision=(await syncLibrary()).headers.get('X-Zhixu-Review-Revision');
+  assert.notEqual(gradedRevision,afterCreate.headers.get('X-Zhixu-Review-Revision'));
+  const moved=await request('PATCH','/review-1',{position:2});
+  assert.equal(moved.status,200);
+  assert.equal((await moved.json()).position,2);
+  assert.equal((await syncLibrary()).headers.get('X-Zhixu-Review-Revision'),gradedRevision);
+  const retry=await (await request('POST','',session)).json();
+  assert.equal(retry.position,2);
+  assert.equal(retry.answered,2);
+
+  await stopServer();
+  await startServer();
+  assert.deepEqual(await stats(),{sessions:1,answered:2,correct:1});
+  const resumed=await (await fetch(url+'/review-1')).json();
+  assert.deepEqual(resumed.questionIds,initial.questionIds);
+  assert.equal(resumed.position,2);
+  assert.equal(resumed.answered,2);
+  assert.equal(resumed.correct,1);
+  const selfGraded=await (await answer('text','right','text',null)).json();
+  assert.equal(selfGraded.answered,3);
+  assert.equal(selfGraded.correct,2);
+
+  const second=await request('POST','',{...session,id:'review-2',order:'random',questionIds:['text','choice']});
+  assert.equal(second.status,201);
+  const {records}=await (await fetch(url)).json();
+  assert.equal(records.length,2);
+  assert.equal(records.find(record=>record.id==='review-1').correct,2);
+  assert.equal(records.find(record=>record.id==='review-2').answered,0);
+  assert(records.every(record=>!Object.hasOwn(record,'questionIds')));
+  assert.deepEqual(await stats(),{sessions:2,answered:3,correct:2});
+  assert.equal((await t.store.read()).revision,bank.revision);
+  await assert.rejects(fs.access(path.join(t.directory,'history')),{code:'ENOENT'});
+ }finally{
+  if(server)await stopServer();
+  await t.cleanup();
+ }
+});
+
+test('review history deletes one session or all sessions without changing the library or print history',async()=>{
+ const t=await temporary();
+ const server=createApp({dataDirectory:t.directory,store:t.store});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const url='http://127.0.0.1:'+server.address().port+'/api/review-sessions';
+ const headers={'Content-Type':'application/json','X-Zhixu-Local':'1'};
+ const remove=(suffix='',requestHeaders=headers)=>fetch(url+suffix,{method:'DELETE',headers:requestHeaders});
+ const records=async()=> (await (await fetch(url)).json()).records;
+ try{
+  const bank=await t.store.read();
+  const math=bank.questions.find(q=>q.subject==='math'&&q.kind!=='note');
+  const chemistry=bank.questions.find(q=>q.subject==='chemistry'&&q.kind!=='note');
+  const print={subject:math.subject,questionIds:[math.id]};
+  const savedPrint=await t.store.savePrintRecord(print);
+  const create=async(id,question)=>{
+   const response=await fetch(url,{
+    method:'POST',headers,body:JSON.stringify({
+     id,subject:question.subject,topics:[],order:'sequential',questionIds:[question.id]
+    })
+   });
+   assert.equal(response.status,201);
+   return response.json();
+  };
+  assert.deepEqual(await (await remove()).json(),{deleted:0});
+  await create('math-1',math);
+  await create('chem-1',chemistry);
+  assert.equal((await remove('',{'Content-Type':'application/json'})).status,403);
+  assert.equal((await remove('/math-1',{...headers,Origin:'https://other.invalid'})).status,403);
+  assert.equal((await records()).length,2);
+
+  const single=await remove('/math-1');
+  assert.equal(single.status,200);
+  assert.deepEqual(await single.json(),{deleted:1});
+  assert.deepEqual((await records()).map(record=>record.id),['chem-1']);
+  assert.equal((await fetch(url+'/math-1')).status,404);
+  assert.equal((await fetch(url+'/math-1',{
+   method:'PATCH',headers,body:JSON.stringify({position:0})
+  })).status,404);
+  assert.deepEqual(await (await remove('/math-1')).json(),{deleted:0});
+
+  await create('math-2',math);
+  const reviewDirectory=path.join(t.directory,'review-history');
+  await fs.writeFile(path.join(reviewDirectory,'notes.txt'),'unrelated file');
+  const cleared=await remove();
+  assert.equal(cleared.status,200);
+  assert.deepEqual(await cleared.json(),{deleted:2});
+  assert.deepEqual(await records(),[]);
+  assert.deepEqual(await fs.readdir(reviewDirectory),['notes.txt']);
+  assert.deepEqual(await (await remove()).json(),{deleted:0});
+
+  const fresh=await create('math-3',math);
+  assert.equal(fresh.answered,0);
+  assert.deepEqual((await records()).map(record=>record.id),['math-3']);
+  assert.equal((await t.store.read()).revision,bank.revision);
+  assert.deepEqual(await t.store.readPrintHistory(math.subject),[savedPrint]);
+ }finally{
+  await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});
+  await t.cleanup();
+ }
+});
+
+
+test('review stats rereads only modified records and does not wait for the review write queue',{timeout:2000},async()=>{
+ const t=await temporary();
+ try{
+  const reviews=new ReviewStore(t.store);
+  const now=new Date().toISOString();
+  const record=id=>({version:1,id,subject:'math',topics:[],order:'sequential',position:0,
+   questionIds:['example'],responses:[],createdAt:now,updatedAt:now});
+  await reviews.write(record('first'));
+  await reviews.write(record('second'));
+  const read=reviews.read.bind(reviews);
+  const readIds=[];
+  reviews.read=id=>{readIds.push(id);return read(id);};
+  assert.deepEqual(await reviews.stats(),{sessions:2,answered:0,correct:0});
+  assert.equal(readIds.length,2);
+
+  readIds.length=0;
+  let release;
+  const pending=reviews.enqueue(()=>new Promise(resolve=>{release=resolve;}));
+  try{
+   await reviews.write({...record('first'),responses:[{questionId:'example',correct:true}]});
+   const result=await reviews.stats();
+   assert.deepEqual(result,{sessions:2,answered:1,correct:1});
+   assert.deepEqual(readIds,['first']);
+  }finally{
+   release();
+   await pending;
+  }
+
+  const revision=reviews.statsRevision;
+  await reviews.remove('first');
+  assert.notEqual(reviews.statsRevision,revision);
+  assert.deepEqual(await reviews.stats(),{sessions:1,answered:0,correct:0});
+  await reviews.remove();
+  assert.deepEqual(await reviews.stats(),{sessions:0,answered:0,correct:0});
+ }finally{await t.cleanup();}
 });

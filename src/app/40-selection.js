@@ -4,86 +4,137 @@
     selectedIds=new Set([...selectedIds].filter(id=>validIds.has(id)));
     renderNav();
     if(renderReviewRoute())return;
-    renderTopics();
     renderList();
     if(uploadDateDialog.open)refreshUploadCalendar();
   }
   function selectSubject(s,push=true,keepPage=false){
     if(editing){toast('请先保存或取消当前编辑。');return;}
+    closeDropdown();
+    filterDialog.close();
     uploadDateDialog.close();
     $('print-history-dialog').close();
     if(selectedSubject!==s)selectedIds.clear();
     selectedSubject=s;
     if(!keepPage)currentPage=1;
     topicFilters.clear();
-    topicsExpanded=false;
     if(push&&location.pathname!=='/'+(s||'overview'))history.pushState(null,'','/'+(s||'overview'));
     document.title=(s?subject(s).name+'错题':'错题本')+' · 比格多栋';
     renderAll();
     if(typeof restoreScrollPosition==='function')restoreScrollPosition();
   }
-  document.addEventListener('click',async e=>{const s=e.target.closest('[data-subject]');if(s)selectSubject(s.dataset.subject);const a=e.target.closest('[data-action]');if(!a)return;const q=state.questions.find(q=>q.id===a.dataset.id);if(a.dataset.action==='add')openEditor();if(a.dataset.action==='toggle-solution'){const card=a.closest('.question-card');const panel=card?.querySelector('.card-solution');if(panel){const open=panel.hidden;panel.hidden=!open;a.setAttribute('aria-expanded',String(open));card.classList.toggle('solution-open',open);}return;}if(a.dataset.action==='reset-filter')resetFilters();if(a.dataset.action==='edit'&&q)openEditor(q);if(a.dataset.action==='mastery'&&q){if(await commitMastery([q.id],!q.mastered)){renderAll();toast(q.mastered?'已标记为待复习':'已标记为已掌握');}}if(a.dataset.action==='delete'&&q)confirmDelete(q);});
+  document.addEventListener('click',async e=>{const s=e.target.closest('[data-subject]');if(s)selectSubject(s.dataset.subject);const a=e.target.closest('[data-action]');if(!a)return;const q=state.questions.find(q=>q.id===a.dataset.id);if(a.dataset.action==='add')openEditor();if(a.dataset.action==='toggle-solution'){const card=a.closest('.question-card');const panel=card?.querySelector('.card-solution');if(panel&&q){const open=panel.hidden;if(open)revealCardSolution(panel,q);panel.hidden=!open;a.setAttribute('aria-expanded',String(open));card.classList.toggle('solution-open',open);}return;}if(a.dataset.action==='reset-filter')resetFilters();if(a.dataset.action==='edit'&&q)openEditor(q);if(a.dataset.action==='mastery'&&q){if(await commitMastery([q.id],!q.mastered)){renderAll();toast(q.mastered?'已标记为待复习':'已标记为已掌握');}}if(a.dataset.action==='delete'&&q)confirmDelete(q);});
   document.addEventListener('click',e=>{const b=e.target.closest('[data-image]');if(!b)return;$('image-large').src=b.dataset.image;$('image-large').alt=b.dataset.alt;$('image-caption').textContent=b.dataset.alt;$('image-dialog').showModal();});$('image-close').onclick=()=>$('image-dialog').close();
-  $('entry-kind-filter').addEventListener('click',event=>{
-    const button=event.target.closest('[data-entry-kind]');
-    if(!button||button.dataset.entryKind===kindFilter)return;
-    kindFilter=button.dataset.entryKind;
-    currentPage=1;
-    syncPageInURL();
-    renderList();
-  });
-  $('search-input').addEventListener('input',e=>{query=e.target.value;currentPage=1;renderList();});
-  $('topic-options-filter').onchange=e=>{if(!e.target.matches('input[type=checkbox]'))return;e.target.checked?topicFilters.add(e.target.value):topicFilters.delete(e.target.value);currentPage=1;$('topic-summary').textContent=topicFilters.size?`已选 ${topicFilters.size} 类`:'全部类别';renderList();};$('topic-expand').onclick=()=>{topicsExpanded=!topicsExpanded;renderTopics();};
-  function closeStatusMenu(){const menu=$('status-menu');menu.hidden=true;$('status-menu-button').setAttribute('aria-expanded','false');}
-  function syncStatusMenu(){const select=$('status-filter');$('status-menu-label').textContent=select.selectedOptions[0]?.textContent||'全部状态';$('status-menu').querySelectorAll('[data-status]').forEach(b=>{const active=b.dataset.status===select.value;b.classList.toggle('active',active);b.setAttribute('aria-checked',String(active));});}
-    // 纸张选择：与「全部状态」使用同一套自定义下拉
-  function closePaperMenu(){const menu=$('paper-menu');if(!menu)return;menu.hidden=true;$('paper-menu-button').setAttribute('aria-expanded','false');}
-  function syncPaperMenu(){const select=$('paper-size');if(!select)return;const label=$('paper-menu-label');if(label)label.textContent=select.selectedOptions[0]?.textContent||'B5 纸张';$('paper-menu')?.querySelectorAll('[data-paper]').forEach(b=>{const active=b.dataset.paper===select.value;b.classList.toggle('active',active);b.setAttribute('aria-checked',String(active));});}
-  if($('paper-menu-button')){
-    $('paper-menu-button').onclick=()=>{const menu=$('paper-menu');if(!menu.hidden){closePaperMenu();return;}closeStatusMenu();closeDateMenu();syncPaperMenu();const rect=$('paper-menu-button').getBoundingClientRect();menu.style.left=Math.max(8,Math.min(rect.left,innerWidth-200))+'px';menu.style.top=Math.max(8,Math.min(rect.bottom+6,innerHeight-130))+'px';menu.hidden=false;$('paper-menu-button').setAttribute('aria-expanded','true');};
-    $('paper-menu').onclick=e=>{const option=e.target.closest('[data-paper]');if(!option)return;const select=$('paper-size');select.value=option.dataset.paper;select.dispatchEvent(new Event('change',{bubbles:true}));syncPaperMenu();closePaperMenu();};
-    document.addEventListener('click',e=>{if(!e.target.closest('#paper-menu')&&!e.target.closest('#paper-menu-button'))closePaperMenu();});
-    document.addEventListener('keydown',e=>{if(e.key==='Escape')closePaperMenu();});
+  const filterTrigger=$('collection-filter-open');
+  const filterDialog=$('collection-filter-dialog');
+  const filterForm=$('collection-filter-form');
+
+  function renderFilterSummary(){
+    const count=topicFilters.size+Number(kindFilter!==defaultKindFilter)+Number(!!statusFilter)+Number(datePreset!=='all');
+    const badge=$('collection-filter-count');
+    filterTrigger.hidden=!selectedSubject;
+    badge.hidden=!count;
+    badge.textContent=count;
+    filterTrigger.setAttribute('aria-label',count?`筛选，已选 ${count} 项`:'筛选');
   }
-$('status-menu-button').onclick=()=>{const menu=$('status-menu');if(!menu.hidden){closeStatusMenu();return;}closeDateMenu();syncStatusMenu();const rect=$('status-menu-button').getBoundingClientRect();menu.style.left=Math.max(8,Math.min(rect.left,innerWidth-216))+'px';menu.style.top=Math.max(8,Math.min(rect.bottom+6,innerHeight-160))+'px';menu.hidden=false;$('status-menu-button').setAttribute('aria-expanded','true');};
-  $('status-menu').onclick=e=>{const option=e.target.closest('[data-status]');if(!option)return;$('status-filter').value=option.dataset.status;statusFilter=option.dataset.status;syncStatusMenu();closeStatusMenu();currentPage=1;renderList();};
-  document.addEventListener('click',e=>{if(!e.target.closest('#status-menu,#status-menu-button'))closeStatusMenu();});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeStatusMenu();});
-  function updateDateFilter(){
-    const preset=$('date-preset').value;
-    todayMode=preset==='today';
-    $('custom-dates').hidden=preset!=='custom';
-    currentPage=1;
-    if(preset==='custom'){
-      dateFrom=$('date-from').value;
-      dateTo=$('date-to').value;
-    }else if(preset==='all'){
-      dateFrom=dateTo='';
-    }else{
-      const now=new Date();
-      const start=new Date(now);
-      const end=new Date(now);
-      if(preset==='today'&&now.getHours()<6)start.setDate(start.getDate()-1);
-      else if(preset==='yesterday'){
-        start.setDate(start.getDate()-1);
-        end.setDate(end.getDate()-1);
-      }else if(preset==='week')start.setDate(start.getDate()-6);
-      else if(preset==='month30')start.setDate(start.getDate()-29);
-      else if(preset==='this-month')start.setDate(1);
-      else if(preset==='last-month'){
-        start.setMonth(start.getMonth()-1,1);
-        end.setDate(0);
-      }
-      dateFrom=localDate(start);
-      dateTo=localDate(end);
+
+  function positionFilterDialog(){
+    if(!filterDialog.open||mobileLayout.matches)return;
+    const anchor=filterTrigger.getBoundingClientRect();
+    const margin=10;
+    const top=Math.max(margin,Math.min(anchor.bottom+6,innerHeight-filterDialog.offsetHeight-margin));
+    const left=Math.max(margin,Math.min(anchor.right-filterDialog.offsetWidth,document.documentElement.clientWidth-filterDialog.offsetWidth-margin));
+    filterDialog.style.setProperty('--filter-top',top+'px');
+    filterDialog.style.setProperty('--filter-left',left+'px');
+  }
+
+  function showCustomDates(){
+    $('custom-dates').hidden=filterForm.elements.period.value!=='custom';
+    positionFilterDialog();
+  }
+
+  filterTrigger.onclick=()=>{
+    const applied={kind:kindFilter,mastery:statusFilter,period:datePreset};
+    for(const input of filterForm.querySelectorAll('input[type="radio"]')){
+      input.checked=input.value===applied[input.name];
     }
+    $('date-from').value=datePreset==='custom'?dateFrom:'';
+    $('date-to').value=datePreset==='custom'?dateTo:'';
+    const {id,topics}=subject(selectedSubject);
+    const choices=$('topic-options-filter');
+    choices.innerHTML=topics.map(topic=>
+      `<label class="topic-option"><input name="topic" type="checkbox" value="${esc(topic)}"><span>${esc(NoteSchema.topicName(id,topic))}</span></label>`
+    ).join('')||'<span class="no-topics">暂无题目类别</span>';
+    for(const input of choices.querySelectorAll('input'))input.checked=topicFilters.has(input.value);
+    filterDialog.showModal();
+    filterTrigger.setAttribute('aria-expanded','true');
+    filterForm.querySelector('.collection-filter-content').scrollTop=0;
+    showCustomDates();
+  };
+  $('collection-filter-close').onclick=()=>filterDialog.close();
+  filterDialog.addEventListener('click',event=>{
+    if(event.target===filterDialog)filterDialog.close();
+  });
+  filterDialog.addEventListener('close',()=>{
+    filterTrigger.setAttribute('aria-expanded','false');
+  });
+  window.addEventListener('resize',positionFilterDialog);
+  filterForm.addEventListener('change',event=>{
+    if(event.target.name==='period')showCustomDates();
+  });
+  $('reset-filter').onclick=()=>{
+    filterForm.reset();
+    showCustomDates();
+  };
+  filterForm.addEventListener('submit',event=>{
+    event.preventDefault();
+    const fields=new FormData(filterForm);
+    kindFilter=fields.get('kind');
+    statusFilter=fields.get('mastery');
+    topicFilters=new Set(fields.getAll('topic'));
+    setDateFilter(fields.get('period'),fields.get('date-from'),fields.get('date-to'));
+    filterDialog.close();
+    refreshFilteredList();
+  });
+  $('search-input').addEventListener('input',event=>{
+    query=event.target.value;
+    refreshFilteredList();
+  });
+
+  function refreshFilteredList(){
+    currentPage=1;
+    renderList();
+    syncPageInURL();
   }
-  function applyDatePreset(){updateDateFilter();renderList();}
-  $('date-preset').onchange=applyDatePreset;$('date-from').onchange=applyDatePreset;$('date-to').onchange=applyDatePreset;
-  function closeDateMenu(){const menu=$('date-menu');menu.hidden=true;$('date-menu-button').setAttribute('aria-expanded','false');}
-  function syncDateMenu(){const select=$('date-preset');$('date-menu-label').textContent=select.selectedOptions[0]?.textContent||'全部时间';$('date-menu').querySelectorAll('[data-date]').forEach(b=>{const active=b.dataset.date===select.value;b.classList.toggle('active',active);b.setAttribute('aria-checked',String(active));});}
-  $('date-menu-button').onclick=()=>{const menu=$('date-menu');if(!menu.hidden){closeDateMenu();return;}syncDateMenu();const rect=$('date-menu-button').getBoundingClientRect();menu.style.left=Math.max(8,Math.min(rect.left,innerWidth-216))+'px';menu.style.top=Math.max(8,Math.min(rect.bottom+6,innerHeight-352))+'px';menu.hidden=false;$('date-menu-button').setAttribute('aria-expanded','true');};
-  $('date-menu').onclick=e=>{const option=e.target.closest('[data-date]');if(!option)return;$('date-preset').value=option.dataset.date;syncDateMenu();closeDateMenu();applyDatePreset();};
-  document.addEventListener('click',e=>{if(!e.target.closest('#date-menu,#date-menu-button'))closeDateMenu();});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDateMenu();});
+
+  function setDateFilter(preset,from='',to=''){
+    datePreset=preset;
+    if(preset==='custom'){
+      dateFrom=from;
+      dateTo=to;
+      if(!from&&!to)datePreset='all';
+      return;
+    }
+    if(preset==='all'){
+      dateFrom=dateTo='';
+      return;
+    }
+    const now=new Date();
+    const start=new Date(now);
+    const end=new Date(now);
+    if(preset==='today'&&now.getHours()<6)start.setDate(start.getDate()-1);
+    else if(preset==='yesterday'){
+      start.setDate(start.getDate()-1);
+      end.setDate(end.getDate()-1);
+    }else if(preset==='week')start.setDate(start.getDate()-6);
+    else if(preset==='month30')start.setDate(start.getDate()-29);
+    else if(preset==='this-month')start.setDate(1);
+    else if(preset==='last-month'){
+      start.setMonth(start.getMonth()-1,1);
+      end.setDate(0);
+    }
+    dateFrom=localDate(start);
+    dateTo=localDate(end);
+  }
 
   const uploadDateDialog=$('upload-date-dialog');
   const uploadCalendarDays=$('upload-calendar-days');
@@ -172,9 +223,8 @@ $('status-menu-button').onclick=()=>{const menu=$('status-menu');if(!menu.hidden
   $('upload-date-apply').onclick=()=>{
     const items=[...selectedUploadDates].flatMap(date=>uploadsByDate.get(date)).sort(compareByUploadTime);
     if(!items.length)return;
-    $('date-preset').value='all';
-    updateDateFilter();
-    syncDateMenu();
+    setDateFilter('all');
+    currentPage=1;
     syncPageInURL();
     selectQuestions(items,filtered());
     uploadDateDialog.close();
@@ -228,5 +278,11 @@ $('status-menu-button').onclick=()=>{const menu=$('status-menu');if(!menu.hidden
   }
   $('select-visible').onclick=()=>selectQuestions(currentFilteredItems);
   $('clear-selection').onclick=()=>{selectedIds.clear();renderList(currentFilteredItems);};
-  function resetFilters(){query='';kindFilter=defaultKindFilter;topicFilters.clear();topicsExpanded=false;statusFilter='';dateFrom=dateTo='';todayMode=false;$('date-preset').value='all';applyDatePreset();syncDateMenu();closeDateMenu();$('custom-dates').hidden=true;$('search-input').value='';$('status-filter').value='';syncStatusMenu();closeStatusMenu();$('date-from').value=$('date-to').value='';renderAll();}
-  $('reset-filter').onclick=()=>resetFilters();
+  function resetFilters(){
+    query=$('search-input').value='';
+    kindFilter=defaultKindFilter;
+    statusFilter='';
+    topicFilters.clear();
+    setDateFilter('all');
+    refreshFilteredList();
+  }

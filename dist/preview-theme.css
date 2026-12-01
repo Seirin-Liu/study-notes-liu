@@ -3,7 +3,6 @@
 .preview-panel .section-heading h2,.preview-panel .section-heading .icon{color:#202123;}
 .preview-panel .live-badge{color:#6b7280;}
 .preview-panel .live-badge>span{background:#8b949e;}
-.preview-panel .print-controls>select{background:#fff;border:1px solid #d9d9d9;border-radius:8px;color:#343541;}
 .preview-panel .segmented{background:#f3f4f6;border-color:#e5e7eb;border-radius:8px;}
 .preview-panel .segmented button{color:#6b7280;border-radius:6px;}
 .preview-panel .segmented button:hover{color:#343541;background:#e9eaed;}
@@ -41,15 +40,6 @@ body,.app-shell{background:#f7f7f8;color:#202123;}
 .primary:hover,.print-button:hover:not(:disabled){background:#202123;box-shadow:none;}
 .collection-panel,.editor-panel,.preview-panel{background:#fff;border-color:#e5e7eb;}
 .question-card{background:#f6f7f8;border:1px solid #e4e6e9;}
-.collection-panel .filter-row>select,.collection-panel .date-range-select{height:42px;min-height:42px;border:1px solid #d9d9df;border-radius:9px;background:#fff;color:#343541;box-shadow:none;}
-.collection-panel .filter-row>select{width:142px;flex:0 0 142px;padding:8px 30px 8px 14px;font-size:14px;}
-.collection-panel .date-range-select{padding:0 7px 0 14px;}
-.collection-panel .date-range-select>span{font-size:14px;color:#6b7280;border-color:#e5e7eb;}
-.collection-panel .date-range-select>button{min-width:142px;font-size:14px;color:#343541;}
-.collection-panel .filter-row>select:hover,.collection-panel .date-range-select:hover{border-color:#aeb4bc;}
-.collection-panel .filter-row>select:focus-visible,.collection-panel .date-range-select:focus-within{outline:2px solid #9ca3af;outline-offset:2px;}
-.date-menu button.active{background:#f1f1f3;color:#202123;}
-.date-menu button:hover{background:#f3f4f6;}
 .topic-option{background:#fff;border-color:#e5e7eb;color:#4b5563;}
 .topic-option:hover{background:#f9fafb;border-color:#cbd0d7;}
 .topic-option:has(input:checked){background:#f1f1f3;border-color:#aeb4bc;color:#202123;}
@@ -66,20 +56,10 @@ body,.app-shell{background:#f7f7f8;color:#202123;}
 .overview-total,.overview-card{border-color:#e5e7eb;background:#fff;}
 .overview-total strong,.chart-row b{color:#343541;}
 
-/* Match the status control to the custom date control. */
-.collection-panel .status-select{height:42px;min-width:142px;flex:0 0 142px;border:1px solid #d9d9df;border-radius:9px;background:#fff;}
-.collection-panel .status-select>button{width:100%;height:100%;justify-content:space-between;padding:8px 14px;background:transparent;color:#343541;font-size:14px;border-radius:9px;}
-.collection-panel .status-select:hover{border-color:#aeb4bc;}
-.collection-panel .status-select:focus-within{outline:2px solid #9ca3af;outline-offset:2px;}
-
-/* No outer focus ring on the two custom filter triggers. */
-.collection-panel .status-select:focus-within,.collection-panel .date-range-select:focus-within{outline:none;box-shadow:none;}
-.collection-panel #status-menu-button:focus,.collection-panel #status-menu-button:focus-visible,.collection-panel #date-menu-button:focus,.collection-panel #date-menu-button:focus-visible{outline:none;box-shadow:none;}
-
 /* Answers and editor fields use the same neutral surfaces. */
 .card-answer{background:#f3f4f6;color:#4b5563;}
 .card-answer b{color:#343541;font-weight:600;}
-.question-select,.filter-label,.filter-label span,.date-filter label,.no-topics{color:#4b5563;}
+.question-select,.no-topics{color:#4b5563;}
 .subject-card.active{background:#f6f8fb;border-color:#a9bdd7;box-shadow:0 0 0 1px #a9bdd733;}
 .subject-card:before{background:#8ba7c7;opacity:1;}
 .subject-card b,.subject-card p,.subject-card small{color:#4b5563;}
@@ -164,11 +144,10 @@ button:focus-visible{outline-color:var(--button-focus);}
 .question-card.selected .question-select{color:#343541;}
 
 
-#reset-filter{color:#3b82c4;}
-#reset-filter:hover{color:#2563a5;}
 
 
 #print-history-button{min-height:38px;padding:6px 10px;white-space:nowrap}
+body:not(.subject-selected) #print-history-button,body.editing-mode #print-history-button{display:none}
 .preview-panel .print-heading-actions{gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .print-history-dialog{
   width:min(440px,calc(100% - 24px));

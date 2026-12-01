@@ -6,7 +6,6 @@
     clearTimeout(previewTimer);
     const items=editing?[draft()]:selectedSubject?selectedQuestions():[];
     const optimize=!editing&&items.length>1&&optimizePrintOrder;
-    $('print-history-button').hidden=editing||!selectedSubject;
     optimizeButton.disabled=editing||items.length<2;
     optimizeButton.setAttribute('aria-pressed',String(optimize));
     optimizeLabel.textContent=optimize?'恢复勾选顺序':'自动调整顺序';
@@ -43,7 +42,7 @@
     optimizePrintOrder=!optimizePrintOrder;
     updatePreview();
   };
-  $('prev-page').onclick=()=>Printer.previous();$('next-page').onclick=()=>Printer.next();window.addEventListener('resize',Printer.scale);window.addEventListener('resize',()=>{if(selectedSubject)renderTopics();});
+  $('prev-page').onclick=()=>Printer.previous();$('next-page').onclick=()=>Printer.next();window.addEventListener('resize',Printer.scale);
 
   const printButton=$('print-btn');
   let printRequest;

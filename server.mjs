@@ -6,6 +6,7 @@ import {networkInterfaces} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {LocalStore} from './lib/store.mjs';
+import {ReviewStore} from './lib/review-store.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const isLocalJson=req=>req.headers['x-zhixu-local']==='1'&&req.headers['content-type']?.startsWith('application/json');
 async function readJson(req,limit,limitMessage){
@@ -22,7 +23,7 @@ async function readJson(req,limit,limitMessage){
  try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}
  catch{throw Object.assign(Error('JSON 解析失败。'),{status:400});}
 }
-export function createApp({dataDirectory=process.env.ZHIXU_DATA_DIR||path.join(root,'data'),store=new LocalStore(dataDirectory),lan}={}){
+export function createApp({dataDirectory=process.env.ZHIXU_DATA_DIR||path.join(root,'data'),store=new LocalStore(dataDirectory),reviews=new ReviewStore(store),lan}={}){
  const subnet=lan?new BlockList():null;
  if(lan)subnet.addSubnet(lan.address,lan.prefix);
  return http.createServer(async(req,res)=>{
@@ -53,6 +54,23 @@ export function createApp({dataDirectory=process.env.ZHIXU_DATA_DIR||path.join(r
     await fs.mkdir(dir,{recursive:true});await fs.writeFile(path.join(dir,file),bytes,{flag:'wx'});
     return send(201,{file});
    }
+   if(url.pathname==='/api/review-stats'){
+    if(req.method!=='GET')return send(405,{error:'不支持的请求方法。'});
+    return send(200,await reviews.stats());
+   }
+   const review=url.pathname.match(/^\/api\/review-sessions(?:\/([-a-zA-Z0-9_]{1,80}))?$/);
+   if(review){
+    const id=review[1];
+    if(req.method==='GET')return send(200,id?await reviews.details(id):{records:await reviews.history()});
+    const creating=req.method==='POST'&&!id;
+    const updating=req.method==='PATCH'&&id;
+    const deleting=req.method==='DELETE';
+    if(!creating&&!updating&&!deleting)return send(405,{error:'不支持的请求方法。'});
+    if(!isLocalJson(req))return send(403,{error:'本地复习记录请求格式不正确。'});
+    if(deleting)return send(200,await reviews.remove(id));
+    const data=await readJson(req,300*1024,'复习记录请求超过 300 KB。');
+    return creating?send(201,await reviews.create(data)):send(200,await reviews.update(id,data));
+   }
    if(url.pathname==='/api/print-history'){
     if(req.method==='GET')return send(200,{records:await store.readPrintHistory(url.searchParams.get('subject'))});
     if(req.method==='POST'){
@@ -63,7 +81,11 @@ export function createApp({dataDirectory=process.env.ZHIXU_DATA_DIR||path.join(r
     return send(405,{error:'不支持的请求方法。'});
    }
    if(url.pathname==='/api/library'){
-    if(req.method==='GET')return send(200,url.searchParams.has('sync')?await store.readForSync(url.searchParams.get('sync')):await store.read());
+    if(req.method==='GET'){
+     const library=url.searchParams.has('sync')?await store.readForSync(url.searchParams.get('sync')):await store.read();
+     res.setHeader('X-Zhixu-Review-Revision',reviews.statsRevision);
+     return send(200,library);
+    }
     if(req.method==='PUT'||req.method==='PATCH'){
      if(!isLocalJson(req))return send(403,{error:'本地保存请求格式不正确。'});
      const data=await readJson(req,10*1024*1024,'题库文件超过 10 MB。');
@@ -108,11 +130,12 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   const requested=process.argv[lanArg+1];
   const lan=lanArg>=0?pickLanInterface(requested&&!requested.startsWith('--')?requested:undefined):null;
   const store=new LocalStore(dataDirectory);
-  const localServer=createApp({store});
+  const reviews=new ReviewStore(store);
+  const localServer=createApp({store,reviews});
   await listen(localServer,port,'127.0.0.1');
   listeners.push(localServer);
   if(lan){
-   const lanServer=createApp({store,lan});
+   const lanServer=createApp({store,reviews,lan});
    await listen(lanServer,port,lan.address);
    listeners.push(lanServer);
   }

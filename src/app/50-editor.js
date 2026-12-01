@@ -1,50 +1,7 @@
 // 编辑面板：打开、保存、草稿、化学核查与打印设置同步。
-  const editorImages=new ImageEditor(()=>{refreshEditorQuestionOptions();scheduleEditorDraft();schedulePreview();});
-  // 编辑页的学科/专题下拉：与「全部状态」同一套自定义按钮 + 弹出菜单
-  function editorSelectParts(id){return {select:$(id),button:$(id+'-menu-button'),label:$(id+'-menu-label'),menu:$(id+'-menu')};}
-  function closeEditorSelect(id){const p=editorSelectParts(id);if(!p.menu)return;p.menu.hidden=true;p.button?.setAttribute('aria-expanded','false');}
-  function closeAllEditorSelects(){closeEditorSelect('f-subject');closeEditorSelect('f-topic');}
-  function syncEditorSelect(id){
-    const p=editorSelectParts(id);if(!p.select||!p.menu||!p.button)return;
-    const current=p.select.value;
-    const placeholder=id==='f-subject'?'选择学科':'选择类别';
-    p.label.textContent=p.select.selectedOptions[0]?.textContent||placeholder;
-    p.menu.innerHTML=[...p.select.options].filter(o=>o.value).map(o=>`<button type="button" data-value="${esc(o.value)}" role="menuitemradio" class="${o.value===current?'active':''}" aria-checked="${o.value===current}">${esc(o.textContent)}</button>`).join('');
-  }
-  function openEditorSelect(id){
-    const p=editorSelectParts(id);if(!p.menu||!p.button)return;
-    const wasOpen=!p.menu.hidden;
-    closeAllEditorSelects();
-    closeStatusMenu();closeDateMenu();if(typeof closePaperMenu==='function')closePaperMenu();
-    if(wasOpen)return;
-    syncEditorSelect(id);
-    const rect=p.button.getBoundingClientRect();
-    p.menu.style.left=Math.max(8,Math.min(rect.left,innerWidth-260))+'px';
-    p.menu.style.top=Math.max(8,Math.min(rect.bottom+6,innerHeight-260))+'px';
-    p.menu.style.minWidth=Math.round(rect.width)+'px';
-    p.menu.hidden=false;
-    p.button.setAttribute('aria-expanded','true');
-  }
-  for(const id of ['f-subject','f-topic']){
-    const p=editorSelectParts(id);
-    if(!p.button)continue;
-    p.button.onclick=e=>{e.preventDefault();openEditorSelect(id);};
-    p.menu.onclick=e=>{
-      const option=e.target.closest('[data-value]');if(!option)return;
-      if(p.select.value!==option.dataset.value){
-        p.select.value=option.dataset.value;
-        p.select.dispatchEvent(new Event('change',{bubbles:true}));
-      }
-      closeAllEditorSelects();
-    };
-  }
-  document.addEventListener('click',e=>{
-    if(e.target.closest('[data-editor-select]')||e.target.closest('#f-subject-menu')||e.target.closest('#f-topic-menu'))return;
-    closeAllEditorSelects();
-  });
-  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAllEditorSelects();});
+  const editorImages=new ImageEditor(()=>{refreshEditorQuestionOptions();schedulePreview();return persistEditorDraft();});
 
-  function updateEditorTopics(selected=$('f-topic').value){const s=subject($('f-subject').value),topic=$('f-topic');topic.innerHTML='<option value="">选择类别</option>'+s.topics.map(t=>`<option value="${esc(t)}">${esc(NoteSchema.topicName(s.id,t))}</option>`).join('');topic.value=NoteSchema.topicId(s.id,selected);syncEditorSelect('f-subject');syncEditorSelect('f-topic');}
+  function updateEditorTopics(selected=$('f-topic').value){const s=subject($('f-subject').value),topic=$('f-topic');topic.innerHTML='<option value="" disabled>选择类别</option>'+s.topics.map(t=>`<option value="${esc(t)}">${esc(NoteSchema.topicName(s.id,t))}</option>`).join('');topic.value=NoteSchema.topicId(s.id,selected);syncDropdown('f-subject');syncDropdown('f-topic');}
   function editorTopic(subjectId,original){
     const topics=NoteSchema.topics[subjectId]||[];
     const selected=$('f-topic').value.trim();
@@ -61,6 +18,7 @@
   }
   function syncEditorAnswerFields(){
     const type=editorAnswerType();
+    for(const field of ['f-kind','f-answer-type','f-judgment-answer','f-choice-answer'])syncDropdown(field);
     $('answer-type-field').hidden=$('f-kind').value==='note';
     $('text-answer-field').hidden=type!=='text';
     $('judgment-answer-field').hidden=type!=='judgment';
@@ -119,26 +77,66 @@
   function editorHasChanges(values=editorDraftValues()){
     return JSON.stringify(values)!==JSON.stringify(editorBaseline);
   }
+  let draftImageDatabase;
+  function openDraftImageDatabase(){
+    if(!draftImageDatabase){
+      draftImageDatabase=new Promise((resolve,reject)=>{
+        const request=indexedDB.open('zhixu-editor-drafts',1);
+        request.onupgradeneeded=()=>request.result.createObjectStore('images');
+        request.onsuccess=()=>resolve(request.result);
+        request.onerror=()=>reject(request.error);
+        request.onblocked=()=>reject(Error('草稿图片存储暂不可用。'));
+      }).catch(error=>{draftImageDatabase=undefined;throw error;});
+    }
+    return draftImageDatabase;
+  }
+
+  async function draftImageTransaction(key,files){
+    const db=await openDraftImageDatabase();
+    return new Promise((resolve,reject)=>{
+      const reading=files===undefined;
+      const transaction=db.transaction('images',reading?'readonly':'readwrite');
+      const store=transaction.objectStore('images');
+      const request=reading?store.get(key):files.length?store.put(files,key):store.delete(key);
+      transaction.oncomplete=()=>resolve(request.result);
+      transaction.onabort=()=>reject(transaction.error);
+    });
+  }
+
+  let draftImageWrite;
+  function saveDraftImages(key,files){
+    // Start during editing so refresh does not depend on a new database connection.
+    const previous=draftImageWrite;
+    if(previous?.key===key&&previous.files.length===files.length&&
+      files.every(([name,blob],index)=>name===previous.files[index][0]&&blob===previous.files[index][1]))return previous.promise;
+    const write={key,files};
+    draftImageWrite=write;
+    write.promise=draftImageTransaction(key,files).catch(()=>{
+      if(draftImageWrite===write)draftImageWrite=undefined;
+      if(files.length&&editing&&editorDraftKey===key)toast('浏览器未能保留草稿图片，请先保存题目。');
+    });
+    return write.promise;
+  }
+
   function clearEditorDraft(){
     clearTimeout(editorDraftTimer);
     try{localStorage.removeItem(editorDraftKey);}catch{}
+    saveDraftImages(editorDraftKey,[]);
   }
   function persistEditorDraft(){
     clearTimeout(editorDraftTimer);
-    if(!editing||!editorDraftKey)return;
+    if(!editing||!editorDraftKey||restoringDraft)return;
     const values=editorDraftValues();
     if(!editorHasChanges(values)){clearEditorDraft();return;}
-    const pending=editorImages.images({preview:true}).filter(image=>image.preview);
-    for(const image of pending){
-      values.images=values.images.filter(item=>item.file!==image.file);
-      for(const field of [...editorTextFields,...NoteSchema.optionFields])values[field]=ImageReferences.replace(values[field],image.file,null);
-    }
+    const files=editorImages.pendingFiles();
+    const imageWrite=saveDraftImages(editorDraftKey,files);
     try{
       localStorage.setItem(editorDraftKey,JSON.stringify({
         values,baseline:editorBaseline,revision:editorDraftRevision,questionId:editorImages.questionId,
-        pendingImages:pending.length>0
+        pendingFiles:files.map(([name])=>name)
       }));
     }catch{}
+    return imageWrite;
   }
   function scheduleEditorDraft(){
     clearTimeout(editorDraftTimer);
@@ -146,8 +144,11 @@
   }
   window.addEventListener('pagehide',persistEditorDraft);
 
-  function restoreEditorDraft(editorPath,question){
+  let restoringDraft;
+  async function restoreEditorDraft(editorPath,question){
     editorDraftKey='zhixu:editor-draft:v1:'+editorPath;
+    // Prepare storage before the first image is selected.
+    openDraftImageDatabase().catch(()=>{});
     editorBaseline=editorDraftValues();
     editorDraftRevision=revision;
     let stored;
@@ -166,7 +167,32 @@
       editorBaseline=baseline;
       editingRevision=editorDraftRevision=stored.revision;
     }
-    editorImages.open(question?.id||stored.questionId||editorImages.questionId,values.images||[]);
+    let missing=!!stored.pendingImages;
+    if(stored.pendingFiles?.length){
+      const token={};
+      restoringDraft=token;
+      const form=$('question-form');
+      form.inert=true;
+      let restoredFiles;
+      try{
+        const files=new Map(await draftImageTransaction(editorDraftKey)||[]);
+        restoredFiles=await editorImages.restoreDraftImages(values.images,files);
+      }catch{
+        restoredFiles=values.images;
+      }
+      if(restoringDraft!==token)return '';
+      restoringDraft=undefined;
+      form.inert=false;
+      values.images=restoredFiles.filter(image=>{
+        if(!stored.pendingFiles.includes(image.file)||image.pending)return true;
+        missing=true;
+        for(const field of [...editorTextFields,...NoteSchema.optionFields]){
+          values[field]=ImageReferences.replace(values[field],image.file,null);
+        }
+        return false;
+      });
+    }
+    editorImages.open(question?.id||stored.questionId||editorImages.questionId,values.images);
     for(const field of editorDraftFields){
       if(field!=='topic')$('f-'+field).value=values[field]??'';
     }
@@ -174,11 +200,11 @@
     updateEditorTopics(values.topic);
     editorImages.syncFields();
     if(changedOnDisk)return '已恢复草稿。原题有新版本，请先复制草稿内容，再重新打开核对。';
-    if(stored.pendingImages)return '已恢复文字草稿。上次尚未保存的图片需要重新添加。';
+    if(missing)return '已恢复草稿。部分题图未能恢复，请重新添加。';
     return '已恢复本地草稿。';
   }
   function syncEditorMasteryLabel(){const input=$('f-mastered');if(!input)return;const label=input.closest('.mastery-switch')?.querySelector('.mastery-label');if(label)label.textContent=input.checked?'已掌握':'待复习';input.setAttribute('aria-label',input.checked?'这道题已掌握，点击切换为待复习':'这道题待复习，点击切换为已掌握');}
-  function openEditor(q=null,restored=false,push=true){if(!ready){toast('请先启动本地服务并等待题库连接。');return;}if(typeof pauseScrollTracking==='function')pauseScrollTracking();const editorPath='/'+(q?.subject||selectedSubject||'chemistry')+'/edit/'+(q?.id||'new');if(push&&location.pathname!==editorPath)history.pushState({editorFrom:location.pathname},'',editorPath);document.title=(q?'编辑题目':'录入新题')+' · 错题本';editing=true;document.body.classList.add('editing-mode');editingRevision=revision;editingId=q?.id||null;editorImages.open(editingId||id(),q?.images||[]);$('collection-panel').hidden=true;$('editor-panel').hidden=false;$('editor-heading').textContent=editingId?'编辑题目':'录入新题';setupStickyFooter();$('form-message').textContent='';$('f-subject').value=q?.subject||selectedSubject||'chemistry';$('f-source').value=q?NoteSchema.questionSource(q):'';$('f-kind').value=q?.kind||(q?'question':kindFilter||'question');['question','explanation','notes'].forEach(k=>$('f-'+k).value=q?.[k]||'');loadEditorAnswer(q);editorImages.syncFields();$('f-mastered').checked=!!q?.mastered;updateEditorTopics(q?.topic||'');const message=restoreEditorDraft(editorPath,q);if(message)toast(message);syncEditorAnswerFields();syncEditorMasteryLabel();checkEditorFormulas();updatePreview();if(!restored)$('f-topic-menu-button').focus();}
+  async function openEditor(q=null,restored=false,push=true){if(!ready){toast('请先启动本地服务并等待题库连接。');return;}closeDropdown();if(typeof pauseScrollTracking==='function')pauseScrollTracking();const editorPath='/'+(q?.subject||selectedSubject||'chemistry')+'/edit/'+(q?.id||'new');if(push&&location.pathname!==editorPath)history.pushState({editorFrom:location.pathname},'',editorPath);document.title=(q?'编辑题目':'录入新题')+' · 错题本';editing=true;document.body.classList.add('editing-mode');editingRevision=revision;editingId=q?.id||null;editorImages.open(editingId||id(),q?.images||[]);$('collection-panel').hidden=true;$('editor-panel').hidden=false;$('editor-heading').textContent=editingId?'编辑题目':'录入新题';setupStickyFooter();$('form-message').textContent='';$('f-subject').value=q?.subject||selectedSubject||'chemistry';$('f-source').value=q?NoteSchema.questionSource(q):'';$('f-kind').value=q?.kind||(q?'question':kindFilter||'question');['question','explanation','notes'].forEach(k=>$('f-'+k).value=q?.[k]||'');loadEditorAnswer(q);editorImages.syncFields();$('f-mastered').checked=!!q?.mastered;updateEditorTopics(q?.topic||'');const message=await restoreEditorDraft(editorPath,q);if(!editing||location.pathname!==editorPath)return;if(message)toast(message);syncEditorAnswerFields();syncEditorMasteryLabel();checkEditorFormulas();updatePreview();if(!restored)focusDropdown('f-topic');}
   // Keep the save bar in view while editing, and let it settle into the card
   // once the page is scrolled to the end.
   let stickyCleanup=null;
@@ -202,7 +228,7 @@
     stickyCleanup=()=>{window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onScroll);footer.classList.remove('editor-sticky');};
     requestAnimationFrame(update);
   }
-  function closeEditor(navigate=true){clearTimeout(editorDraftTimer);clearTimeout(editorFormulaTimer);if(navigate&&/\/edit\//.test(location.pathname)){if(history.state?.editorFrom)history.back();else history.replaceState(null,'','/'+(selectedSubject||'overview'));}document.title=(selectedSubject?subject(selectedSubject).name+'错题':'错题本')+' · 比格多栋';editing=false;document.body.classList.remove('editing-mode');editingId=null;if(stickyCleanup){stickyCleanup();stickyCleanup=null;}$('collection-panel').hidden=false;$('editor-panel').hidden=true;renderAll();if(typeof resumeScrollTracking==='function')resumeScrollTracking();}
+  function closeEditor(navigate=true){restoringDraft=undefined;$('question-form').inert=false;closeDropdown();clearTimeout(editorDraftTimer);clearTimeout(editorFormulaTimer);if(navigate&&/\/edit\//.test(location.pathname)){if(history.state?.editorFrom)history.back();else history.replaceState(null,'','/'+(selectedSubject||'overview'));}document.title=(selectedSubject?subject(selectedSubject).name+'错题':'错题本')+' · 比格多栋';editing=false;document.body.classList.remove('editing-mode');editingId=null;if(stickyCleanup){stickyCleanup();stickyCleanup=null;}$('collection-panel').hidden=false;$('editor-panel').hidden=true;renderAll();if(typeof resumeScrollTracking==='function')resumeScrollTracking();}
   function discardEditor(){clearEditorDraft();closeEditor();}
   function cancelEditor(){
     if(editorHasChanges()){
@@ -213,10 +239,9 @@
   const topicRequiredMessage='请选择该学科规定的题目类别。';
   function requireEditorTopic(){
     $('form-message').textContent=topicRequiredMessage;
-    $('f-topic-menu-button').focus();
+    focusDropdown('f-topic');
   }
   $('f-topic').addEventListener('change',()=>{
-    syncEditorSelect('f-topic');
     if($('form-message').textContent===topicRequiredMessage)$('form-message').textContent='';
     schedulePreview();
   });
@@ -295,7 +320,7 @@
   let confirmAction=null;function showConfirm(title,message,label,action){$('confirm-title').textContent=title;$('confirm-message').textContent=message;$('confirm-ok').textContent=label;confirmAction=action;$('confirm-dialog').showModal();}$('confirm-cancel').onclick=()=>$('confirm-dialog').close();$('confirm-ok').onclick=()=>{$('confirm-dialog').close();confirmAction?.();};
   function confirmDelete(q){showConfirm('删除这道题？','删除前会保留一份本地历史快照，可从 data/history 恢复。','删除题目',async()=>{if(await commit({...state,questions:state.questions.filter(x=>x.id!==q.id)})){renderAll();toast('题目已删除');}});}
   async function setSetting(k,v){const before=revision;if(await commit({settings:{[k]:v}},before,{settings:true})){if(editing&&editingRevision===before){editingRevision=editorDraftRevision=revision;}syncSettings();updatePreview();}else syncSettings();}
-  function syncSettings(){const s=state.settings;$('paper-size').value=s.paper;if(typeof syncPaperMenu==='function')syncPaperMenu();$('compact-mode').checked=s.compact;$('show-answer').checked=s.answer!==false;$('show-explanation').checked=s.explanation!==false;$('show-notes').checked=s.notes!==false;for(const[n,v]of[['single-column',1],['double-column',2]]){$(n).classList.toggle('active',s.columns===v);$(n).setAttribute('aria-pressed',s.columns===v?'true':'false');}}
+  function syncSettings(){const s=state.settings;$('paper-size').value=s.paper;syncDropdown('paper-size');$('compact-mode').checked=s.compact;$('show-answer').checked=s.answer!==false;$('show-explanation').checked=s.explanation!==false;$('show-notes').checked=s.notes!==false;for(const[n,v]of[['single-column',1],['double-column',2]]){$(n).classList.toggle('active',s.columns===v);$(n).setAttribute('aria-pressed',s.columns===v?'true':'false');}}
   $('paper-size').onchange=e=>setSetting('paper',e.target.value);$('single-column').onclick=()=>setSetting('columns',1);$('double-column').onclick=()=>setSetting('columns',2);$('compact-mode').onchange=e=>setSetting('compact',e.target.checked);$('show-answer').onchange=e=>setSetting('answer',e.target.checked);$('show-explanation').onchange=e=>setSetting('explanation',e.target.checked);$('show-notes').onchange=e=>setSetting('notes',e.target.checked);
   function schedulePreview(){clearTimeout(previewTimer);previewTimer=setTimeout(()=>{updatePreview();},170);}
   function titleFor(){

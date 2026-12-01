@@ -16,6 +16,7 @@ const target = path.join(root, 'dist', 'app.js');
 const modules = [
   '00-core.js',        // DOM helpers, subjects, shared state, library read/write
   '10-format.js',      // LaTeX and image rendering for cards and print
+  '15-dropdowns.js',   // shared dropdown controls
   '20-render.js',      // list, sidebar and overview markup
   '30-mascot.js',      // sidebar mascot reactions
   '40-selection.js',   // filters, per-question selection, batch mastery

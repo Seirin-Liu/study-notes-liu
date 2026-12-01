@@ -13,10 +13,8 @@
  h2,.subject-selected .collection-panel>.section-heading h2{font-size:20px}
  .primary,.secondary,.text-button,.selection-bar button,.date-preset,.print-button{font-size:14px}
  .primary,.secondary{padding:11px 16px}.section-heading #collection-count{font-size:12px}
- .filter-row{flex-wrap:nowrap;align-items:stretch}.filter-row .search{flex:1 1 0;min-width:0;min-height:46px}.filter-row>select{flex:0 0 auto;width:128px;min-height:46px}
- .search input,.subject-selected .filter-row .search input,.subject-selected .filter-row select,select{font-size:15px}
- .date-filter{flex-wrap:wrap;gap:12px}.date-filter>span,.filter-label{font-size:14px}.date-filter label,.date-filter input{font-size:14px}.date-filter input{max-width:165px;padding:10px}
- .topic-option{font-size:14px;padding:9px 12px}.filter-label span,.selection-bar{font-size:13px}.selection-bar{flex-wrap:wrap}
+ .search input,select{font-size:15px}
+ .topic-option{font-size:14px;padding:9px 12px}.selection-bar{font-size:13px;flex-wrap:wrap}
  .question-list{gap:18px}.card-top{padding:18px 18px 0;flex-wrap:wrap}.question-select,.tag,.topic-tag,.card-status{font-size:12px}
  .question-text{font-size:16px;line-height:1.9;padding:14px 18px;display:block;max-height:none}
  .card-answer{font-size:14px;line-height:1.8;margin:0 18px 16px;max-height:none;padding:12px}
@@ -27,21 +25,7 @@
  form>label,.form-grid>label,.chemistry-panel label{font-size:14px}form input:not([type=checkbox]),form textarea,form select{font-size:15px}.field-help,.check-result,.formula-check,.form-message{font-size:13px}
  .guide-page{max-width:900px;padding:36px 30px;font-size:16px;line-height:1.9}.guide-page h1{font-size:28px;line-height:1.5}.guide-page h2{font-size:21px;margin-top:32px}.guide-page p,.guide-page td,.guide-page th,.guide-page pre{font-size:15px}.guide-page pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:20px;background:#f6f8fa;border:1px solid var(--line);border-radius:8px}.guide-page a{color:#0969da}.guide-page table{width:100%;border-collapse:collapse}.guide-page td,.guide-page th{padding:12px;border:1px solid var(--line);text-align:left}
  @media(max-width:1150px){.sidebar{width:170px}main{margin-left:170px;width:calc(100% - 170px)}.workspace{padding:24px}.workbench{grid-template-columns:minmax(0,1fr) 300px;gap:16px}.overview-mode.editing-mode .workbench{grid-template-columns:minmax(0,1fr)}.preview-panel{position:sticky;top:12px}.preview-stage{max-height:560px;overflow:auto}}
- @media(max-width:640px){.sidebar{width:100%;padding:18px}.nav-item{font-size:14px}.guide-link{margin-top:10px;padding:8px 0;border:0}main{margin:0;width:100%}.workspace{padding:20px 14px}.collection-panel,.editor-panel{padding:18px 14px 0}.page-heading h1,.subject-selected .page-heading h1{font-size:24px}.page-heading .primary{font-size:13px;margin:0}.question-text{font-size:16px}.date-filter input{max-width:145px}.topic-option{font-size:13px}.guide-page{padding:24px 18px}}
-}
-
-@media screen {
- .collection-panel .filter-row{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px}
- .collection-panel .filter-row .search{flex:1 0 130px;min-height:38px;padding:8px 10px}
- .collection-panel .filter-row .search input{font-size:13px}
- .collection-panel .filter-row>select{width:94px;flex:0 0 94px;min-height:38px;padding:8px;font-size:12px}
- .collection-panel .filter-row .date-filter{flex:0 0 auto;display:flex;flex-wrap:nowrap;align-items:center;gap:6px;padding:0;border:0}
- .collection-panel .date-filter>span{width:auto;font-size:12px}
- .collection-panel .date-filter label{gap:4px;font-size:12px;white-space:nowrap}
- .collection-panel .date-filter input{width:116px;max-width:none;height:38px;padding:6px;font-size:12px}
- .collection-panel .date-filter button{flex-shrink:0;font-size:12px;white-space:nowrap}
- .collection-panel .date-preset{height:38px;padding:6px 9px}
- .collection-panel .date-filter .text-button{margin-left:2px}
+ @media(max-width:640px){.sidebar{width:100%;padding:18px}.nav-item{font-size:14px}.guide-link{margin-top:10px;padding:8px 0;border:0}main{margin:0;width:100%}.workspace{padding:20px 14px}.collection-panel,.editor-panel{padding:18px 14px 0}.page-heading h1,.subject-selected .page-heading h1{font-size:24px}.page-heading .primary{font-size:13px;margin:0}.question-text{font-size:16px}.topic-option{font-size:13px}.guide-page{padding:24px 18px}}
 }
 
 @media screen {
@@ -516,173 +500,9 @@ input::placeholder,textarea::placeholder{color:#8b95a1}
 /* 全部错题（总览）页：隐藏「录入新题」与搜索框，用学科卡片进入 */
 body.overview-mode .right-rail>.heading-tools{display:none!important}
 
-/* 打印预览的纸张下拉框：与全站控件统一（44px / 9px 圆角 / 自定义箭头） */
-.preview-panel .print-controls>select#paper-size{
-  height:44px;
-  min-height:44px;
-  font-size:14px;
-  color:#1f2328;
-  padding:0 36px 0 13px;
-  border:1px solid #d8dee4;
-  border-radius:9px;
-  background-color:#fff;
-  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat:no-repeat;
-  background-position:right 12px center;
-  -webkit-appearance:none;
-  appearance:none;
-  box-shadow:none;
-  transition:border-color .15s ease,box-shadow .15s ease;
-  box-sizing:border-box;
-}
-.preview-panel .print-controls>select#paper-size:hover{border-color:#b9c0c9}
-.preview-panel .print-controls>select#paper-size:focus{
-  outline:none;
-  border-color:#8fc2ff;
-  box-shadow:0 0 0 3px rgba(143,194,255,.28);
-}
 /* 右侧单栏/双栏按钮同高，保持一行整齐 */
-.preview-panel .print-controls .segmented{height:44px;box-sizing:border-box;align-items:stretch}
+.preview-panel .print-controls .segmented{height:42px;box-sizing:border-box;align-items:stretch}
 .preview-panel .print-controls .segmented button{font-size:14px;border-radius:7px}
-
-/* 状态筛选与时间筛选风格统一：内层按钮同高、同内边距，文字基线一致 */
-.status-select>button,
-.date-range-select>button,
-#status-menu-button,
-#date-menu-button{
-  height:38px;
-  min-height:38px;
-  padding:0 10px 0 13px;
-  flex:0 1 auto;
-  font-size:14px;
-  color:#343541;
-  background:transparent;
-  border:0;
-  border-radius:7px;
-  box-sizing:border-box;
-  display:flex;
-  align-items:center;
-  gap:7px;
-}
-/* 外框统一高度与内边距 */
-.status-select,
-.date-range-select{
-  box-sizing:border-box;
-  min-height:42px;
-  display:flex;
-  align-items:center;
-}
-.status-select{padding:2px}
-.date-range-select{padding:2px 7px 2px 2px}
-/* 「时间维度」前置标签对齐 */
-.date-range-select>span{
-  display:flex;
-  align-items:center;
-  height:38px;
-  padding-left:11px;
-  font-size:14px;
-  color:#6b7280;
-  white-space:nowrap;
-}
-#status-menu-button{width:100%;justify-content:space-between}
-/* 状态按钮内的箭头与日期按钮一致 */
-#status-menu-button .date-chevron,
-#date-menu-button .date-chevron{flex:none;margin-left:auto}
-
-/* 纸张选择：与「全部状态」筛选框完全同一套外观 */
-.preview-panel .print-controls .paper-select{
-  flex:1 1 auto;
-  min-width:110px;
-  height:42px;
-  min-height:42px;
-  padding:2px;
-  box-sizing:border-box;
-  display:flex;
-  align-items:center;
-  border:1px solid #d9d9df;
-  border-radius:9px;
-  background:#fff;
-  box-shadow:none;
-}
-.preview-panel .print-controls .paper-select>button{
-  height:38px;
-  min-height:38px;
-  padding:0 10px 0 13px;
-  font-size:14px;
-  color:#343541;
-  background:transparent;
-  border:0;
-  border-radius:7px;
-  box-sizing:border-box;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:7px;
-  width:100%;
-  cursor:pointer;
-}
-.preview-panel .print-controls .paper-select>button .date-chevron{flex:none;margin-left:auto}
-.preview-panel .print-controls .paper-select>button>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.preview-panel .print-controls .paper-select:hover{border-color:#c3cbd4}
-.preview-panel .print-controls .paper-select:focus-within{
-  border-color:#8fc2ff;
-  box-shadow:0 0 0 3px rgba(143,194,255,.28);
-}
-/* 覆盖之前给原生 select 写的尺寸规则 */
-.preview-panel .print-controls>select#paper-size{display:none}
-
-/* 编辑页学科/专题：与「全部状态」筛选框完全同一套外观 */
-.editor-panel .editor-select{
-  height:42px;
-  min-height:42px;
-  padding:2px;
-  box-sizing:border-box;
-  display:flex;
-  align-items:center;
-  border:1px solid #d9d9df;
-  border-radius:9px;
-  background:#fff;
-  box-shadow:none;
-  width:100%;
-}
-.editor-panel .editor-select>button{
-  height:38px;
-  min-height:38px;
-  padding:0 10px 0 13px;
-  font-size:14px;
-  color:#343541;
-  background:transparent;
-  border:0;
-  border-radius:7px;
-  box-sizing:border-box;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:7px;
-  width:100%;
-  cursor:pointer;
-  text-align:left;
-}
-.editor-panel .editor-select>button>span:first-child{
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-}
-.editor-panel .editor-select>button .date-chevron{flex:none;margin-left:auto}
-.editor-panel .editor-select:hover{border-color:#c3cbd4}
-.editor-panel .editor-select:focus-within{
-  border-color:#8fc2ff;
-  box-shadow:0 0 0 3px rgba(143,194,255,.28);
-}
-/* 原生 select 保留为数据源，不显示 */
-.editor-panel .editor-select>select{display:none}
-/* 菜单在视口内定位，与其它下拉一致 */
-#f-subject-menu,#f-topic-menu{z-index:60}
-
-/* 学科/专题菜单项较多时限制高度并可滚动 */
-#f-subject-menu,#f-topic-menu{
-  max-height:min(420px,calc(100vh - 24px));
-  overflow-y:auto;
-  overscroll-behavior:contain;
-}
 
 /* 编辑页与打印预览的图标、状态文字统一尺寸 */
 .editor-panel .section-heading .icon,

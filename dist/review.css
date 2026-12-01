@@ -1,9 +1,7 @@
-/* 随机复习页：与题库页保持同一套视觉语言 */
-
+/* 复习设置、作答与历史记录。 */
 #review-nav { box-sizing: border-box; text-decoration: none; }
 #library-workbench[hidden], #review-panel[hidden] { display: none !important; }
 
-/* 面板占满内容区，不再固定 900px */
 #review-panel {
   max-width: none;
   width: 100%;
@@ -11,98 +9,177 @@
   box-sizing: border-box;
 }
 
-#review-title {
-  margin: 0 0 20px;
-  font-size: 22px;
+/* 作答时，题目正文用掉面板中底栏以外的可用高度。 */
+.review-in-progress .app-shell {
+  display: flex;
+  min-height: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+.review-in-progress main,
+.review-in-progress main > .workspace,
+.review-in-progress #review-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.review-in-progress main > .workspace {
+  flex: 1;
+  width: 100%;
+}
+.review-in-progress #review-panel { flex: 1; }
+.review-in-progress #review-results {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+#review-results:focus-visible {
+  outline: 2px solid var(--button-focus);
+  outline-offset: 2px;
+}
+
+.review-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+#review-title, #review-history-title {
+  margin: 0;
+  font-size: 20px;
   font-weight: 650;
   color: #1f2328;
 }
+.review-heading button { flex: none; min-height: 38px; font-size: 14px; }
 
-/* 选项区：下拉与按钮底部严格对齐，统一 42px 高 */
 .review-options {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 16px;
-  padding: 18px 20px;
+  display: grid;
+  gap: 14px;
+  padding: 16px;
   margin-bottom: 16px;
   background: #f6f7f8;
   border: 1px solid #e4e6e9;
   border-radius: 9px;
 }
-.review-options > label {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  justify-content: flex-end;
-  /* 清除全局 form label 的 15px 下边距，否则按钮底边会被推低 */
+.review-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.review-fields label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
   margin: 0;
-  align-items: stretch;
-  font-size: 13px;
   color: #4b5563;
-  font-weight: 550;
-}
-.review-options select,
-.review-options > button {
-  box-sizing: border-box;
-  height: 42px;
-  min-height: 42px;
-  font-size: 14px;
-  border-radius: 9px;
-}
-.review-options select {
-  padding: 0 32px 0 12px;
-  border: 1px solid #d9d9df;
-  background-color: #fff;
-  color: #1f2328;
-  cursor: pointer;
-  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 10px center;
-  -webkit-appearance: none;
-  appearance: none;
-}
-.review-options select:focus,
-.review-options select:hover { border-color: #8fc2ff; outline: none; }
-.review-options > button.primary {
-  margin: 0;
-  padding: 0 20px;
-}
-#review-subject { min-width: 140px; }
-#review-count { min-width: 88px; }
-
-/* 状态提示 */
-#review-status {
-  margin: 0 0 16px;
   font-size: 13px;
-  color: #6b7280;
 }
+.review-topics { min-width: 0; }
+.review-topics summary { list-style: none; cursor: pointer; }
+.review-topics summary::-webkit-details-marker { display: none; }
+#review-topic-summary { margin-inline-start: auto; color: #57606a; }
+.review-topics .dropdown-chevron { margin-inline-start: 0; }
+#review-topic-options { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 0; }
+#review-topic-options .topic-option {
+  display: inline-flex;
+  flex-direction: row;
+  justify-content: flex-start;
+  max-width: 100%;
+  margin: 0;
+  border: 1px solid var(--button-border);
+  border-radius: 6px;
+  background: #fff;
+  color: #4b5563;
+  font-size: 13px;
+}
+#review-topic-options .topic-option:has(input:checked) {
+  border-color: var(--button-selected-border);
+  background: var(--button-selected);
+  color: #202123;
+}
+#review-topic-options span { min-width: 0; white-space: normal; }
 
-/* 进度条 */
-#review-progress { margin: 0 0 18px; }
-#review-progress label {
+.review-start-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#review-start { flex: none; margin: 0; min-height: 42px; padding: 8px 14px; }
+#review-status, .review-message, #review-missing, .review-empty, .review-answer-updated {
+  margin: 0;
+  color: #57606a;
+  font-size: 13px;
+}
+.review-message { margin-bottom: 16px; color: #a12722; }
+.review-message:empty, #review-missing:empty, #review-history-status:empty { display: none; }
+
+#review-missing { margin-bottom: 10px; }
+#review-setup-heading { scroll-margin-top: 12px; }
+.review-answer-updated { margin-top: 8px; }
+.review-self-grade { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.review-self-grade button { min-height: 38px; font-size: 14px; }
+
+#review-history-dialog {
+  width: min(540px, calc(100% - 24px));
+  max-width: none;
+  padding: clamp(14px, 4vw, 22px);
+  border-color: #dfe3e8;
+}
+#review-history-dialog .review-heading { flex-wrap: wrap; margin-bottom: 12px; }
+#review-history-title { font-size: clamp(18px, 5vw, 20px); }
+.review-history-actions { display: flex; gap: 6px; margin-inline-start: auto; }
+#review-history-close { min-width: 40px; min-height: 40px; padding: 6px; }
+#review-history-status { margin: 0 0 8px; color: #57606a; font-size: 14px; }
+#review-history-list { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
+#review-history-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.review-history-open {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  font-size: 13px;
-  color: #4b5563;
-}
-/* 进度条：自定义蓝色填充，避免浏览器默认绿色 */
-#review-progress-bar {
-  display: block;
+  align-items: center;
+  gap: 10px;
   width: 100%;
-  height: 6px;
-  margin-top: 8px;
-  border: 0;
-  border-radius: 3px;
-  overflow: hidden;
-  -webkit-appearance: none;
-  appearance: none;
-  background: #e9ecef;
+  padding: 10px 12px;
+  border: 1px solid var(--button-border);
+  border-radius: 8px;
+  background: var(--button-bg);
+  color: #202123;
+  text-align: left;
 }
-#review-progress-bar::-webkit-progress-bar{background:#e9ecef;border-radius:3px}
-#review-progress-bar::-webkit-progress-value{background:#0969da;border-radius:3px;transition:width .2s ease}
-#review-progress-bar::-moz-progress-bar{background:#0969da;border-radius:3px}
+.review-history-open:hover { background: var(--button-hover); }
+#review-history-dialog .review-history-delete {
+  min-height: 40px;
+  padding: 6px 8px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#review-history-dialog .review-history-delete:not(:disabled):hover {
+  background: #fff2f0;
+  border-color: #dbaca6;
+  color: #a12722;
+}
+.review-history-description { display: grid; gap: 4px; min-width: 0; font-size: 14px; }
+.review-history-description :is(time, small) { color: #57606a; font-size: 12px; }
+.review-history-description small { overflow-wrap: anywhere; }
+.review-history-accuracy { display: inline-block; }
+.review-history-continue { display: flex; flex: none; align-items: center; gap: 4px; font-size: 13px; }
+
+@media (max-width: 640px) {
+  .review-in-progress .app-shell { flex-direction: column; }
+  .review-in-progress .app-shell > .sidebar { flex: none; }
+  .review-in-progress main { flex: 1; }
+  #review-panel { padding: 16px 12px; }
+  .review-options { padding: 12px; }
+  .review-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .review-fields label:first-child { grid-column: 1 / -1; }
+  .review-history-open { padding: 9px; }
+}
+
+@media print { #review-panel, #review-history-dialog { display: none !important; } }
 
 /* 题目卡片 */
 .review-card {
@@ -142,24 +219,39 @@
   font-weight: 650;
 }
 
-/* 翻页 */
-#review-pagination:not([hidden]) {
+#review-pagination {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 18px;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
 }
-#review-pagination button { min-height: 38px; border-radius: 8px; font-size: 13px; }
-
-@media (max-width: 640px) {
-  #review-panel { padding: 16px 14px; }
-  .review-options { padding: 14px; gap: 12px; }
-  .review-options > label { flex: 1 1 calc(50% - 6px); }
-  .review-options select { width: 100%; }
-  .review-options > button.primary { flex: 1 1 100%; width: 100%; }
+#review-progress {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 4px 10px;
+  color: #4b5563;
+  font-size: 12px;
 }
-
-@media print { #review-panel { display: none !important; } }
+.review-navigation-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+#review-pagination button {
+  min-height: 42px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+}
 
 .review-choices { display: grid; gap: 8px; margin-top: 16px; }
 .review-judgment { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 400px); }

@@ -36,7 +36,7 @@
           title="点我一下"><img id="home-mascot-image" alt=""><span class="home-mascot-effect"
             aria-hidden="true"></span></button></div>
       <nav id="subject-nav" aria-label="学科导航"><a id="review-nav" class="nav-item" href="/review"><span><i
-              data-icon="book"></i>随机复习</span></a></nav>
+              data-icon="book"></i>错题复习</span></a></nav>
       <a class="guide-link" href="/examples">Codex 问答示例 ↗</a>
       <div class="sidebar-bottom">
         <div class="save-info"><span class="status-dot"></span>
@@ -49,28 +49,49 @@
 
         <div id="sync-error" role="alert" hidden></div>
         <section id="review-panel" class="collection-panel" aria-labelledby="review-title" hidden>
-          <h1 id="review-title">随机复习</h1>
+          <header id="review-setup-heading" class="review-heading">
+            <h1 id="review-title">错题复习</h1>
+            <button id="review-history-button" type="button" class="secondary" aria-haspopup="dialog" aria-controls="review-history-dialog"><i data-icon="history"></i>历史复习记录</button>
+          </header>
           <form id="review-form" class="review-options">
-            <label>学科 <select id="review-subject">
-                <option value="">全部学科</option>
-              </select></label>
-            <label>题目数量 <select id="review-count">
-                <option>5</option>
-                <option>10</option>
-                <option>15</option>
-                <option>20</option>
-              </select></label>
-            <button type="submit" class="primary">随机抽题</button>
+            <div class="review-fields">
+              <label>学科 <select id="review-subject" aria-label="学科">
+                  <option value="">全部学科</option>
+                </select></label>
+              <label>复习顺序 <select id="review-order" aria-label="复习顺序">
+                  <option value="sequential">按顺序</option>
+                  <option value="random">随机</option>
+                </select></label>
+              <label>题目数量 <select id="review-count" aria-label="题目数量">
+                  <option value="all">全部</option>
+                  <option value="5">5 道</option>
+                  <option value="10">10 道</option>
+                  <option value="15">15 道</option>
+                  <option value="20">20 道</option>
+                </select></label>
+            </div>
+            <details id="review-topics" class="review-topics" hidden>
+              <summary class="dropdown-control"><span>题目类别</span><span id="review-topic-summary">全部类别</span><span class="dropdown-chevron" aria-hidden="true"></span></summary>
+              <div id="review-topic-options" role="group" aria-label="选择复习类别"></div>
+            </details>
+            <div class="review-start-row">
+              <p id="review-status" role="status">正在连接本地题库…</p>
+              <button id="review-start" type="submit" class="primary" disabled><i data-icon="book"></i>开始复习</button>
+            </div>
           </form>
-          <p id="review-status" role="status">选好范围后点击「随机抽题」。</p>
-          <div id="review-progress" hidden>
-            <label for="review-progress-bar">本次复习进度 <span id="review-progress-label" aria-live="polite"></span></label>
-            <progress id="review-progress-bar" value="0" max="1"></progress>
-          </div>
-          <div id="review-results" class="question-list"></div>
+          <p id="review-message" class="review-message" role="alert"></p>
+          <p id="review-missing"></p>
+          <div id="review-results" class="question-list" role="region" aria-label="当前复习题目" tabindex="0" hidden></div>
           <nav id="review-pagination" aria-label="复习题目切换" hidden>
-            <button id="review-prev" type="button" class="secondary">上一题</button>
-            <button id="review-next" type="button" class="primary">下一题</button>
+            <div id="review-progress">
+              <span id="review-progress-label"></span>
+              <span id="review-accuracy" role="status"></span>
+            </div>
+            <div class="review-navigation-controls">
+              <button id="review-next" type="button" class="primary">下一题</button>
+              <button id="review-prev" type="button" class="secondary">上一题</button>
+              <button id="review-exit" type="button" class="secondary">返回选题</button>
+            </div>
           </nav>
         </section>
         <div id="library-workbench" class="workbench">
@@ -82,7 +103,7 @@
           <div id="mobile-toolbar">
             <div id="mobile-primary-tools"></div>
             <details id="mobile-more">
-              <summary>更多</summary>
+              <summary class="dropdown-control">更多<span class="dropdown-chevron" aria-hidden="true"></span></summary>
               <div class="mobile-more-panel">
                 <div id="mobile-batch-tools"></div>
                 <button id="mobile-show-preview" type="button" aria-controls="mobile-print-panel" aria-expanded="false"><i data-icon="layout"></i><span>打印预览与设置</span></button>
@@ -96,57 +117,12 @@
             <div class="section-heading">
               <div>
                 <h2 id="collection-title">全部错题</h2><span id="collection-count"></span>
-              </div><button class="text-button" id="reset-filter">重置筛选 <i data-icon="rotate"></i></button>
-            </div>
-            <div class="filter-row">
-              <div class="status-select"><button id="status-menu-button" type="button" aria-haspopup="true"
-                  aria-expanded="false" aria-controls="status-menu"><span id="status-menu-label">全部状态</span><span
-                    class="date-chevron" aria-hidden="true"></span></button><select id="status-filter" hidden
-                  aria-hidden="true">
-                  <option value="">全部状态</option>
-                  <option value="review">待复习</option>
-                  <option value="mastered">已掌握</option>
-                </select></div>
-              <div class="date-filter">
-                <div class="date-range-select"><span>时间维度</span><button id="date-menu-button" type="button"
-                    aria-haspopup="true" aria-expanded="false" aria-controls="date-menu"><span
-                      id="date-menu-label">全部时间</span><span class="date-chevron"
-                      aria-hidden="true"></span></button><select id="date-preset" hidden aria-hidden="true">
-                    <option value="week">近 7 天</option>
-                    <option value="today">今天</option>
-                    <option value="yesterday">昨天</option>
-                    <option value="month30">近 30 天</option>
-                    <option value="this-month">本月</option>
-                    <option value="last-month">上月</option>
-                    <option value="all" selected>全部时间</option>
-                    <option value="custom">自定义</option>
-                  </select></div>
-                <div id="custom-dates" class="custom-dates" hidden><label>从 <input id="date-from" type="date"
-                      aria-label="上传开始日期"></label><label>至 <input id="date-to" type="date" aria-label="上传结束日期"></label>
-                </div>
               </div>
-              <div id="entry-kind-filter" class="segmented entry-kind-filter" role="group" aria-label="按条目类型筛选">
-                <button type="button" data-entry-kind="" aria-pressed="false">全部</button>
-                <button type="button" class="active" data-entry-kind="question" aria-pressed="true">错题</button>
-                <button type="button" data-entry-kind="note" aria-pressed="false">笔记</button>
-              </div>
-            </div>
-            <div id="status-menu" class="date-menu" role="menu" hidden><button type="button" data-status=""
-                role="menuitemradio">全部状态</button><button type="button" data-status="review"
-                role="menuitemradio">待复习</button><button type="button" data-status="mastered"
-                role="menuitemradio">已掌握</button></div>
-            <div id="date-menu" class="date-menu" role="menu" hidden><button type="button" data-date="all"
-                role="menuitemradio">全部时间</button><button type="button" data-date="today"
-                role="menuitemradio">今天</button><button type="button" data-date="yesterday"
-                role="menuitemradio">昨天</button><button type="button" data-date="week" role="menuitemradio">近 7
-                天</button><button type="button" data-date="month30" role="menuitemradio">近 30 天</button><button
-                type="button" data-date="this-month" role="menuitemradio">本月</button><button type="button"
-                data-date="last-month" role="menuitemradio">上月</button><button type="button" data-date="custom"
-                role="menuitemradio">自定义</button></div>
-            <div class="topic-filter">
-              <div class="filter-label">题目类别 <span id="topic-summary">全部类别</span></div>
-              <div id="topic-options-filter" class="topic-options" role="group" aria-label="按题目类别多选"></div><button
-                id="topic-expand" class="topic-expand" type="button" aria-expanded="false" hidden>展开全部类别</button>
+              <button id="collection-filter-open" type="button" class="dropdown-control" aria-haspopup="dialog"
+                aria-controls="collection-filter-dialog" aria-expanded="false" hidden>
+                <i data-icon="filter"></i>筛选<span id="collection-filter-count" aria-hidden="true" hidden></span><span
+                  class="dropdown-chevron" aria-hidden="true"></span>
+              </button>
             </div>
             <div class="selection-bar"><span id="selection-summary">已选 0 道</span>
               <div id="batch-selection-tools"><button id="mark-mastered" type="button" disabled>标为已掌握</button><button id="mark-review"
@@ -170,19 +146,11 @@
             </div>
             <form id="question-form">
               <div class="form-grid"><label><span class="field-label">学科</span>
-                  <div class="editor-select" data-editor-select="f-subject"><button id="f-subject-menu-button"
-                      type="button" aria-haspopup="true" aria-expanded="false" aria-controls="f-subject-menu"><span
-                        id="f-subject-menu-label">选择学科</span><span class="date-chevron"
-                        aria-hidden="true"></span></button><select id="f-subject" required hidden
-                      aria-hidden="true"></select></div>
+                  <select id="f-subject" aria-label="学科" required></select>
                 </label><label><span class="field-label">专题</span>
-                  <div class="editor-select" data-editor-select="f-topic"><button id="f-topic-menu-button" type="button"
-                      aria-haspopup="true" aria-expanded="false" aria-controls="f-topic-menu"><span
-                        id="f-topic-menu-label">选择类别</span><span class="date-chevron"
-                        aria-hidden="true"></span></button><select id="f-topic" hidden
-                      aria-hidden="true"></select></div>
+                  <select id="f-topic" aria-label="专题"><option value="" disabled>选择类别</option></select>
                 </label><label for="f-kind"><span class="field-label">条目类型</span>
-                  <select id="f-kind">
+                  <select id="f-kind" aria-label="条目类型">
                     <option value="question">错题</option>
                     <option value="note">笔记</option>
                   </select>
@@ -226,21 +194,21 @@
               </section>
               <div class="form-grid editor-answer-controls">
                 <label id="answer-type-field" for="f-answer-type"><span>答案类型</span>
-                  <select id="f-answer-type">
+                  <select id="f-answer-type" aria-label="答案类型">
                     <option value="text">文本答案</option>
                     <option value="judgment">判断题（正确 / 错误）</option>
                     <option value="single-choice">单选题（A / B / C / D）</option>
                   </select>
                 </label>
                 <label id="judgment-answer-field" for="f-judgment-answer" hidden><span>正确答案</span>
-                  <select id="f-judgment-answer">
+                  <select id="f-judgment-answer" aria-label="正确答案">
                     <option value="">选择判断结果</option>
                     <option value="正确">正确</option>
                     <option value="错误">错误</option>
                   </select>
                 </label>
                 <label id="choice-answer-field" for="f-choice-answer" hidden><span>正确选项</span>
-                  <select id="f-choice-answer">
+                  <select id="f-choice-answer" aria-label="正确选项">
                     <option value="">选择正确选项</option>
                     <option value="A">A</option>
                     <option value="B">B</option>
@@ -306,8 +274,6 @@
                 <div><button type="button" id="cancel-btn" class="secondary">取消</button><button type="submit"
                     class="primary" id="save-question-btn"><i data-icon="check"></i>保存到本地</button></div>
               </div>
-              <div id="f-subject-menu" class="date-menu" role="menu" hidden></div>
-              <div id="f-topic-menu" class="date-menu" role="menu" hidden></div>
               <p id="form-message" role="alert" class="form-message"></p>
             </form>
           </section>
@@ -329,16 +295,10 @@
                 </div>
               </div>
               <div class="print-controls">
-                <div class="paper-select"><button id="paper-menu-button" type="button" aria-haspopup="true"
-                    aria-expanded="false" aria-controls="paper-menu"><span id="paper-menu-label">B5 纸张</span><span
-                      class="date-chevron" aria-hidden="true"></span></button><select id="paper-size" hidden
-                    aria-hidden="true">
+                <div class="paper-select"><select id="paper-size" aria-label="纸张尺寸">
                     <option value="B5">B5 纸张</option>
                     <option value="A4">A4 纸张</option>
                   </select></div>
-                <div id="paper-menu" class="date-menu" role="menu" hidden><button type="button" data-paper="B5"
-                    role="menuitemradio">B5 纸张</button><button type="button" data-paper="A4" role="menuitemradio">A4
-                    纸张</button></div>
                 <div class="segmented" aria-label="栏数"><button id="single-column"
                     aria-pressed="false">单栏</button><button id="double-column" class="active"
                     aria-pressed="true">双栏</button></div>
@@ -374,6 +334,57 @@
   <div id="print-root" aria-hidden="true"></div>
   <div id="measure-root" aria-hidden="true"></div>
   <div id="toast" role="status" aria-live="polite"></div>
+  <dialog id="collection-filter-dialog" aria-labelledby="collection-filter-title">
+    <form id="collection-filter-form" method="dialog">
+      <header class="collection-filter-header">
+        <h2 id="collection-filter-title">筛选题目</h2>
+        <button id="collection-filter-close" class="secondary" type="button" aria-label="关闭筛选" autofocus><i data-icon="close"></i></button>
+      </header>
+      <div class="collection-filter-content">
+        <fieldset>
+          <legend>条目类型</legend>
+          <div class="topic-options">
+            <label class="topic-option"><input name="kind" type="radio" value="question" checked><span>错题</span></label>
+            <label class="topic-option"><input name="kind" type="radio" value="note"><span>笔记</span></label>
+            <label class="topic-option"><input name="kind" type="radio" value=""><span>全部</span></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>掌握状态</legend>
+          <div class="topic-options">
+            <label class="topic-option"><input name="mastery" type="radio" value="" checked><span>全部</span></label>
+            <label class="topic-option"><input name="mastery" type="radio" value="review"><span>待复习</span></label>
+            <label class="topic-option"><input name="mastery" type="radio" value="mastered"><span>已掌握</span></label>
+          </div>
+        </fieldset>
+        <fieldset class="collection-filter-wide">
+          <legend>上传时间</legend>
+          <div class="topic-options">
+            <label class="topic-option"><input name="period" type="radio" value="all" checked><span>全部时间</span></label>
+            <label class="topic-option"><input name="period" type="radio" value="today"><span>今天</span></label>
+            <label class="topic-option"><input name="period" type="radio" value="yesterday"><span>昨天</span></label>
+            <label class="topic-option"><input name="period" type="radio" value="week"><span>近 7 天</span></label>
+            <label class="topic-option"><input name="period" type="radio" value="month30"><span>近 30 天</span></label>
+            <label class="topic-option"><input name="period" type="radio" value="this-month"><span>本月</span></label>
+            <label class="topic-option"><input name="period" type="radio" value="last-month"><span>上月</span></label>
+            <label class="topic-option"><input name="period" type="radio" value="custom"><span>自定义</span></label>
+          </div>
+          <div id="custom-dates" class="collection-filter-dates" hidden>
+            <label>从 <input id="date-from" name="date-from" type="date" aria-label="上传开始日期"></label>
+            <label>至 <input id="date-to" name="date-to" type="date" aria-label="上传结束日期"></label>
+          </div>
+        </fieldset>
+        <fieldset class="collection-filter-wide">
+          <legend>题目类别 <span>可多选</span></legend>
+          <div id="topic-options-filter" class="topic-options"></div>
+        </fieldset>
+      </div>
+      <footer class="collection-filter-footer">
+        <button id="reset-filter" type="button" class="secondary"><i data-icon="rotate"></i>重置</button>
+        <button id="collection-filter-apply" type="submit" class="primary">应用筛选</button>
+      </footer>
+    </form>
+  </dialog>
   <dialog id="upload-date-dialog" class="upload-date-dialog" aria-labelledby="upload-date-title" aria-describedby="upload-date-scope">
     <header>
       <h3 id="upload-date-title">按上传日期选择</h3>
@@ -397,6 +408,17 @@
         <button id="upload-date-apply" type="button" class="primary" disabled><i data-icon="check"></i><span>勾选题目</span></button>
       </div>
     </footer>
+  </dialog>
+  <dialog id="review-history-dialog" aria-labelledby="review-history-title">
+    <header class="review-heading">
+      <h2 id="review-history-title">历史复习记录</h2>
+      <div class="review-history-actions">
+        <button id="review-history-delete-all" type="button" class="secondary review-history-delete" disabled><i data-icon="trash"></i>全部删除</button>
+        <button id="review-history-close" type="button" class="secondary" aria-label="关闭复习记录" title="关闭" autofocus><i data-icon="close"></i></button>
+      </div>
+    </header>
+    <p id="review-history-status" role="status"></p>
+    <ul id="review-history-list"></ul>
   </dialog>
   <dialog id="print-history-dialog" class="print-history-dialog" aria-labelledby="print-history-title">
     <header>
@@ -488,13 +510,14 @@
     <p id="image-process-status" role="status"></p>
     <footer><button id="image-process-cancel" type="button" class="secondary">取消</button><button id="image-process-apply" type="button" class="primary" disabled>应用到题图</button></footer>
   </dialog>
-  <dialog id="confirm-dialog">
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
     <h3 id="confirm-title">删除这道题？</h3>
     <p id="confirm-message">删除后无法恢复，建议先导出备份。</p>
     <div><button id="confirm-cancel" class="secondary">取消</button><button id="confirm-ok" class="danger">删除</button>
     </div>
   </dialog>
   <style id="dynamic-print-style"></style>
+  <div id="dropdown-menu" class="dropdown-menu" role="menu" hidden></div>
 </body>
 
 </html>

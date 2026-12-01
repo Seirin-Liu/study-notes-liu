@@ -1,5 +1,7 @@
 # 知序本地错题工作台
 
+录入错题前执行 [分科错题上传提示词](docs/SUBJECT_UPLOAD_RULES.md)。化学、生物照片未指定题号、小问或选项时，优先将可独立判断的选项录为判断题，依赖完整题干时保留整题。
+
 用户在 Codex 发题时，将题干、答案、完整解析、备注分别写入标准 JSON；所有数学/物理公式和化学式使用 KaTeX 支持的 LaTeX。
 
 - 阅读 `QUESTION_FORMAT.md`；默认调用 `node scripts/add-question.mjs <题目.json>` 写入 `data/subjects/<学科>.json`。不要改应用代码来录入题目。
