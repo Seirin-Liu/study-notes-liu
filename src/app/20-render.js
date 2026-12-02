@@ -19,7 +19,7 @@
     return librarySummary={bySubject,wrongBySubject,topicCounts,topics,byDay};
   }
   function renderNav(){document.body.classList.toggle('subject-selected',!!selectedSubject);document.body.classList.toggle('overview-mode',!selectedSubject);{const t=$('page-title');if(t)t.textContent=selectedSubject?subject(selectedSubject).name+'错题':'';const ti=$('page-title-icon');if(ti)ti.innerHTML=selectedSubject?icon(subject(selectedSubject).icon):'';}const reviewNav=$('review-nav');const {bySubject}=summarizeLibrary();$('subject-nav').innerHTML=`<button class="nav-item ${selectedSubject?'':'active'}" data-subject=""><span>${icon('book')}题库总览</span><small>${state.questions.length}</small></button>`+subjects.map(s=>`<button class="nav-item ${selectedSubject===s.id?'active':''}" data-subject="${s.id}"><span>${icon(s.icon)}${s.name}</span><small>${bySubject.get(s.id)||0}</small></button>`).join('');$('subject-nav').append(reviewNav);}
-  function dailyUploadChart(byDay){const days=Array.from({length:30},(_,i)=>{const date=new Date();date.setHours(12,0,0,0);date.setDate(date.getDate()-(29-i));const key=localDate(date);return {key,count:byDay.get(key)||0};});const max=Math.max(1,...days.map(day=>day.count));const total=days.reduce((sum,day)=>sum+day.count,0);return `<section class="daily-chart" aria-label="近 30 天每日上传记录数量"><div class="chart-heading"><div><h3>每日上传</h3><p>近 30 天 · 含错题与笔记</p></div><span>${total} 条新记录</span></div><div class="daily-bars" data-overview-plot role="img" aria-label="${days.map(day=>`${day.key}：${day.count} 道`).join('；')}">${days.map((day,i)=>`<div class="daily-day" data-chart-hint="${day.key} · ${day.count} 条"><div class="daily-bar-track"><span class="daily-bar ${day.count?'has-data':''}" style="height:${day.count?Math.max(8,Math.round(day.count/max*100)):3}%"></span></div><span class="daily-tick">${i===0||i===9||i===19||i===29?esc(day.key.slice(5)):''}</span></div>`).join('')}<span class="overview-chart-tooltip" aria-hidden="true" hidden></span></div></section>`;}
+  function dailyUploadChart(byDay,localDay){const days=Array.from({length:30},(_,i)=>{const date=new Date(localDay+'T12:00:00');date.setDate(date.getDate()-(29-i));const key=localDate(date);return {key,count:byDay.get(key)||0};});const max=Math.max(1,...days.map(day=>day.count));const total=days.reduce((sum,day)=>sum+day.count,0);return `<section class="daily-chart" aria-label="近 30 天每日上传记录数量"><div class="chart-heading"><div><h3>每日上传</h3><p>近 30 天 · 含错题与笔记</p></div><span>${total} 条新记录</span></div><div class="daily-bars" data-overview-plot role="img" aria-label="${days.map(day=>`${day.key}：${day.count} 道`).join('；')}">${days.map((day,i)=>`<div class="daily-day" data-chart-hint="${day.key} · ${day.count} 条"><div class="daily-bar-track"><span class="daily-bar ${day.count?'has-data':''}" style="height:${day.count?Math.max(8,Math.round(day.count/max*100)):3}%"></span></div><span class="daily-tick">${i===0||i===9||i===19||i===29?esc(day.key.slice(5)):''}</span></div>`).join('')}<span class="overview-chart-tooltip" aria-hidden="true" hidden></span></div></section>`;}
   // Two different situations, two different messages: a subject that holds no
   // questions at all needs an entry point, not advice about filters.
   function hasActiveFilter(){
@@ -87,7 +87,6 @@
   $('overview').addEventListener('pointermove',updateOverviewChartTooltip);
   $('overview').addEventListener('pointerleave',updateOverviewChartTooltip);
   let overviewVisible=false, reviewStatsRequest;
-  let overviewReviewText='正在读取复习记录…';
 
   async function refreshOverviewReview(){
     if(!overviewVisible||document.hidden||reviewStatsRequest)return;
@@ -105,9 +104,7 @@
     }finally{clearTimeout(timeout);}
     if(reviewStatsRequest!==request)return;
     reviewStatsRequest=undefined;
-    overviewReviewText=text;
-    const summary=$('overview').querySelector('[data-overview-review]');
-    if(summary)summary.textContent=text;
+    overviewDashboard.reviewText=text;
   }
 
   function reviewStatsChanged(){
@@ -126,24 +123,22 @@
     overviewVisible=!selectedSubject;
     overview.hidden=!overviewVisible;
     if(!overviewVisible)return;
-    const {bySubject,wrongBySubject,topicCounts,topics,byDay}=summarizeLibrary();
-    const maxTopic=topics[0]?.count||1;
-    overview.innerHTML=`<section class="category-chart overview-review"><div class="chart-heading"><h3>复习统计</h3><a href="/review">前往复习 →</a></div><p role="status" data-overview-review>${esc(overviewReviewText)}</p></section>${dailyUploadChart(byDay)}<div class="overview-breakdown"><section class="category-chart"><div class="chart-heading"><div><h3>错题类别</h3><p>按专题统计错题数量</p></div><span>${topicCounts.size} 个类别</span></div>${topics.length?`<div class="chart-rows">${topics.map(x=>`<div class="chart-row"><span class="chart-subject">${subject(x.subject).name}</span><span class="chart-topic" title="${esc(x.topic)}">${esc(x.topic)}</span><span class="chart-track"><i style="width:${Math.max(8,Math.round(x.count/maxTopic*100))}%"></i></span><b>${x.count}</b></div>`).join('')}</div>`:'<p class="chart-empty">录入题目后会显示类别统计</p>'}</section>${subjectPieChart(wrongBySubject)}</div><div class="overview-grid">${subjects.map(s=>`<button data-subject="${s.id}" class="overview-card"><span>${icon(s.icon)} ${s.name}</span><strong>${bySubject.get(s.id)||0}</strong><small>查看题目 →</small></button>`).join('')}</div>`;
+    mountOverviewDashboard(overview);
+    overviewDashboard.library=summarizeLibrary();
+    overviewDashboard.day=localDate(new Date());
     if(entering)refreshOverviewReview();
-  }
-  function questionCardHTML(q,order){
-    const s=subject(q.subject),selected=order>0;
-    const answerId='list-answer-'+esc(q.id);
-    const answerToggle=q.answer?`<button type="button" class="card-answer-toggle" aria-label="查看本题答案" aria-expanded="false" aria-controls="${answerId}">${icon('eye')}</button>`:'';
-    return `<article class="question-card ${selected?'selected':''}"><div class="card-top"><label class="question-select"><input type="checkbox" data-select-id="${esc(q.id)}" aria-label="选择题目：${esc(NoteSchema.topicName(q.subject,q.topic))}" ${selected?'checked':''}><span>本次打印</span>${order?`<em class="selection-order">第 ${order} 题</em>`:``}</label><div class="tags"><span class="tag subject" style="${style(s)}">${s.name}</span><span class="tag entry-kind-tag">${q.kind==='note'?'笔记':'错题'}</span>${NoteSchema.questionSource(q)?`<span class="tag entry-kind-tag">${esc(NoteSchema.questionSource(q))}</span>`: ''}<span class="topic-tag" title="${esc(NoteSchema.topicName(q.subject,q.topic))}">${esc(NoteSchema.topicName(q.subject,q.topic))}</span></div><span class="card-status ${q.mastered?'mastered':''}">${q.mastered?'✓ 已掌握':'○ 待复习'}</span></div><div class="question-text">${richQuestion(q)}${questionOptionsHTML(q)}</div>${q.answer?`<div class="card-answer" id="${answerId}" tabindex="0"><b>答案</b><span class="card-answer-content">${richQuestion(q,'answer')}</span><span class="card-answer-placeholder">移到此处查看</span></div>`:''}<div class="card-bottom"><small>${q.demo?'示例题 · ':''}上传于 ${q.createdAt?new Date(q.createdAt).toLocaleDateString('zh-CN'):''}</small><div class="card-actions">${answerToggle}<button type="button" class="review-toggle" data-action="toggle-solution" data-id="${esc(q.id)}" aria-expanded="false" aria-controls="solution-${esc(q.id)}" title="展开或收起解析">${icon('book')}<span>解析</span><i class="chevron" aria-hidden="true"></i></button><label class="mastery-switch" title="点一下切换已掌握"><input type="checkbox" role="switch" class="mastery-toggle" data-mastery-id="${esc(q.id)}" aria-label="${esc(NoteSchema.topicName(q.subject,q.topic))}：已掌握" ${q.mastered?'checked':''}><span class="mastery-track" aria-hidden="true"></span><span class="mastery-label">${q.mastered?'已掌握':'待复习'}</span></label><button data-action="edit" data-id="${esc(q.id)}">${icon('edit')}编辑</button><button data-action="delete" data-id="${esc(q.id)}" class="delete" aria-label="删除题目">${icon('trash')}</button></div></div><div class="card-solution" id="solution-${esc(q.id)}" hidden><div class="solution-body"></div></div></article>`;
   }
   let stopListEndScroll=()=>{};
   function renderQuestionPage(pageItems){
     stopListEndScroll();
     const list=$('question-list');
-    if(!selectedSubject){list.innerHTML='';return;}
-    const selectionOrder=new Map([...selectedIds].map((id,index)=>[id,index+1]));
-    list.innerHTML=pageItems.length?pageItems.map(q=>questionCardHTML(q,selectionOrder.get(q.id)||0)).join(''):emptyStateHTML();
+    if(!selectedSubject){renderCollection(null,list);return;}
+    syncCollectionSelection();
+    renderCollection(pageItems.length
+      ?collectionNode(Vue.Fragment,pageItems.map(question=>collectionNode(QuestionCard,{
+        key:question.id+'|'+question.updatedAt,question
+      })))
+      :collectionNode('div',{class:'collection-empty',innerHTML:emptyStateHTML()}),list);
   }
   function paginationPages(pageCount,page){
     if(pageCount<=7)return Array.from({length:pageCount},(_,i)=>i+1);
@@ -153,19 +148,23 @@
   }
   function renderQuestionPagination(pageCount,itemCount){
     const pagination=$('question-pagination');
-    if(!selectedSubject||!itemCount){
-      pagination.innerHTML='';
-      return;
-    }
-    const pages=paginationPages(pageCount,currentPage).map(page=>page===null
-      ? '<span class="pagination-gap" aria-hidden="true">…</span>'
-      : `<button type="button" data-page="${page}" aria-label="第 ${page} 页"${page===currentPage?' aria-current="page"':''}>${page}</button>`
-    ).join('');
-    pagination.innerHTML=`<div class="pagination-pages">
-      <button type="button" data-page="${currentPage-1}" aria-label="上一页" title="上一页" ${currentPage===1?'disabled':''}>${icon('chevron-left')}</button>
-      ${pages}
-      <button type="button" data-page="${currentPage+1}" aria-label="下一页" title="下一页" ${currentPage===pageCount?'disabled':''}>${icon('chevron-right')}</button>
-    </div><span>共 ${itemCount} 道</span>`;
+    if(!selectedSubject||!itemCount){renderCollection(null,pagination);return;}
+    const h=collectionNode;
+    const pages=paginationPages(pageCount,currentPage).map((page,index)=>page===null
+      ?h('span',{class:'pagination-gap','aria-hidden':'true',key:'gap-'+index},'…')
+      :h('button',{type:'button','data-page':page,'aria-label':`第 ${page} 页`,
+        'aria-current':page===currentPage?'page':null,key:page},page));
+    const arrow=(page,label,iconName,disabled)=>h('button',{
+      type:'button','data-page':page,'aria-label':label,title:label,disabled,innerHTML:icon(iconName),key:iconName
+    });
+    renderCollection(h(Vue.Fragment,[
+      h('div',{class:'pagination-pages'},[
+        arrow(currentPage-1,'上一页','chevron-left',currentPage===1),
+        ...pages,
+        arrow(currentPage+1,'下一页','chevron-right',currentPage===pageCount)
+      ]),
+      h('span',`共 ${itemCount} 道`)
+    ]),pagination);
   }
 
   // 卡片内展开的解析内容：解析 + 方程式 + 备注

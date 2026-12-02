@@ -17,7 +17,9 @@ const modules = [
   '00-core.js',        // DOM helpers, subjects, shared state, library read/write
   '10-format.js',      // LaTeX and image rendering for cards and print
   '15-dropdowns.js',   // shared dropdown controls
+  '19-overview-vue.js', // Vue dashboard components
   '20-render.js',      // list, sidebar and overview markup
+  '21-collection-vue.js', // question cards and collection controls
   '30-mascot.js',      // sidebar mascot reactions
   '40-selection.js',   // filters, per-question selection, batch mastery
   '50-editor.js',      // editor panel, drafts, chemistry checks, settings

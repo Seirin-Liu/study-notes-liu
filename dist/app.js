@@ -301,6 +301,98 @@
     },{capture:true,passive:true});
   }
 
+  /* ===== 19-overview-vue.js ===== */
+// The dashboard owns its DOM. Shared library state and navigation stay in the existing app.
+  const overviewDashboard=Vue.shallowReactive({
+    library:null,
+    day:'',
+    reviewText:'正在读取复习记录…'
+  });
+
+  let overviewDashboardApp;
+  function mountOverviewDashboard(container){
+    if(overviewDashboardApp)return;
+    const {h,computed}=Vue;
+    const statHeading=(title,description,extra)=>
+      h('div',{class:'chart-heading'},[
+        h('div',[h('h3',title),description&&h('p',description)]),
+        extra
+      ]);
+
+    const ReviewStatistics={
+      setup(){
+        return ()=>h('section',{class:'category-chart overview-review'},[
+          statHeading('复习统计',null,h('a',{href:'/review'},'前往复习 →')),
+          h('p',{role:'status','data-overview-review':''},overviewDashboard.reviewText)
+        ]);
+      }
+    };
+
+    const DailyUploads={
+      setup(){
+        const markup=computed(()=>{
+          // Include the local day so the rolling chart advances after midnight.
+          return dailyUploadChart(overviewDashboard.library.byDay,overviewDashboard.day);
+        });
+        return ()=>h('div',{class:'overview-chart-host',innerHTML:markup.value});
+      }
+    };
+
+    const SubjectDistribution={
+      setup(){
+        const markup=computed(()=>subjectPieChart(overviewDashboard.library.wrongBySubject));
+        return ()=>h('div',{class:'overview-chart-host',innerHTML:markup.value});
+      }
+    };
+
+    const TopicStatistics={
+      setup(){
+        return ()=>{
+          const {topics,topicCounts}=overviewDashboard.library;
+          const maximum=topics[0]?.count||1;
+          const rows=topics.map(({subject:subjectId,topic,count})=>h('div',{
+            class:'chart-row',key:subjectId+'|'+topic
+          },[
+            h('span',{class:'chart-subject'},subject(subjectId).name),
+            h('span',{class:'chart-topic',title:topic},topic),
+            h('span',{class:'chart-track'},[h('i',{style:{width:Math.max(8,Math.round(count/maximum*100))+'%'}})]),
+            h('b',count)
+          ]));
+          return h('section',{class:'category-chart'},[
+            statHeading('错题类别','按专题统计错题数量',h('span',topicCounts.size+' 个类别')),
+            rows.length?h('div',{class:'chart-rows'},rows):
+              h('p',{class:'chart-empty'},'录入题目后会显示类别统计')
+          ]);
+        };
+      }
+    };
+
+    const SubjectLinks={
+      setup(){
+        return ()=>h('div',{class:'overview-grid'},subjects.map(({id,name,icon:iconName})=>
+          h('button',{key:id,type:'button','data-subject':id,class:'overview-card'},[
+            h('span',[h('span',{innerHTML:icon(iconName)}),' '+name]),
+            h('strong',overviewDashboard.library.bySubject.get(id)||0),
+            h('small','查看题目 →')
+          ])
+        ));
+      }
+    };
+
+    overviewDashboardApp=Vue.createApp({
+      render(){
+        if(!overviewDashboard.library)return null;
+        return [
+          h(ReviewStatistics),
+          h(DailyUploads),
+          h('div',{class:'overview-breakdown'},[h(TopicStatistics),h(SubjectDistribution)]),
+          h(SubjectLinks)
+        ];
+      }
+    });
+    overviewDashboardApp.mount(container);
+  }
+
   /* ===== 20-render.js ===== */
 // 题库列表、学科导航与首页概览的 HTML 生成。
   let summarizedQuestions, librarySummary;
@@ -323,7 +415,7 @@
     return librarySummary={bySubject,wrongBySubject,topicCounts,topics,byDay};
   }
   function renderNav(){document.body.classList.toggle('subject-selected',!!selectedSubject);document.body.classList.toggle('overview-mode',!selectedSubject);{const t=$('page-title');if(t)t.textContent=selectedSubject?subject(selectedSubject).name+'错题':'';const ti=$('page-title-icon');if(ti)ti.innerHTML=selectedSubject?icon(subject(selectedSubject).icon):'';}const reviewNav=$('review-nav');const {bySubject}=summarizeLibrary();$('subject-nav').innerHTML=`<button class="nav-item ${selectedSubject?'':'active'}" data-subject=""><span>${icon('book')}题库总览</span><small>${state.questions.length}</small></button>`+subjects.map(s=>`<button class="nav-item ${selectedSubject===s.id?'active':''}" data-subject="${s.id}"><span>${icon(s.icon)}${s.name}</span><small>${bySubject.get(s.id)||0}</small></button>`).join('');$('subject-nav').append(reviewNav);}
-  function dailyUploadChart(byDay){const days=Array.from({length:30},(_,i)=>{const date=new Date();date.setHours(12,0,0,0);date.setDate(date.getDate()-(29-i));const key=localDate(date);return {key,count:byDay.get(key)||0};});const max=Math.max(1,...days.map(day=>day.count));const total=days.reduce((sum,day)=>sum+day.count,0);return `<section class="daily-chart" aria-label="近 30 天每日上传记录数量"><div class="chart-heading"><div><h3>每日上传</h3><p>近 30 天 · 含错题与笔记</p></div><span>${total} 条新记录</span></div><div class="daily-bars" data-overview-plot role="img" aria-label="${days.map(day=>`${day.key}：${day.count} 道`).join('；')}">${days.map((day,i)=>`<div class="daily-day" data-chart-hint="${day.key} · ${day.count} 条"><div class="daily-bar-track"><span class="daily-bar ${day.count?'has-data':''}" style="height:${day.count?Math.max(8,Math.round(day.count/max*100)):3}%"></span></div><span class="daily-tick">${i===0||i===9||i===19||i===29?esc(day.key.slice(5)):''}</span></div>`).join('')}<span class="overview-chart-tooltip" aria-hidden="true" hidden></span></div></section>`;}
+  function dailyUploadChart(byDay,localDay){const days=Array.from({length:30},(_,i)=>{const date=new Date(localDay+'T12:00:00');date.setDate(date.getDate()-(29-i));const key=localDate(date);return {key,count:byDay.get(key)||0};});const max=Math.max(1,...days.map(day=>day.count));const total=days.reduce((sum,day)=>sum+day.count,0);return `<section class="daily-chart" aria-label="近 30 天每日上传记录数量"><div class="chart-heading"><div><h3>每日上传</h3><p>近 30 天 · 含错题与笔记</p></div><span>${total} 条新记录</span></div><div class="daily-bars" data-overview-plot role="img" aria-label="${days.map(day=>`${day.key}：${day.count} 道`).join('；')}">${days.map((day,i)=>`<div class="daily-day" data-chart-hint="${day.key} · ${day.count} 条"><div class="daily-bar-track"><span class="daily-bar ${day.count?'has-data':''}" style="height:${day.count?Math.max(8,Math.round(day.count/max*100)):3}%"></span></div><span class="daily-tick">${i===0||i===9||i===19||i===29?esc(day.key.slice(5)):''}</span></div>`).join('')}<span class="overview-chart-tooltip" aria-hidden="true" hidden></span></div></section>`;}
   // Two different situations, two different messages: a subject that holds no
   // questions at all needs an entry point, not advice about filters.
   function hasActiveFilter(){
@@ -391,7 +483,6 @@
   $('overview').addEventListener('pointermove',updateOverviewChartTooltip);
   $('overview').addEventListener('pointerleave',updateOverviewChartTooltip);
   let overviewVisible=false, reviewStatsRequest;
-  let overviewReviewText='正在读取复习记录…';
 
   async function refreshOverviewReview(){
     if(!overviewVisible||document.hidden||reviewStatsRequest)return;
@@ -409,9 +500,7 @@
     }finally{clearTimeout(timeout);}
     if(reviewStatsRequest!==request)return;
     reviewStatsRequest=undefined;
-    overviewReviewText=text;
-    const summary=$('overview').querySelector('[data-overview-review]');
-    if(summary)summary.textContent=text;
+    overviewDashboard.reviewText=text;
   }
 
   function reviewStatsChanged(){
@@ -430,24 +519,22 @@
     overviewVisible=!selectedSubject;
     overview.hidden=!overviewVisible;
     if(!overviewVisible)return;
-    const {bySubject,wrongBySubject,topicCounts,topics,byDay}=summarizeLibrary();
-    const maxTopic=topics[0]?.count||1;
-    overview.innerHTML=`<section class="category-chart overview-review"><div class="chart-heading"><h3>复习统计</h3><a href="/review">前往复习 →</a></div><p role="status" data-overview-review>${esc(overviewReviewText)}</p></section>${dailyUploadChart(byDay)}<div class="overview-breakdown"><section class="category-chart"><div class="chart-heading"><div><h3>错题类别</h3><p>按专题统计错题数量</p></div><span>${topicCounts.size} 个类别</span></div>${topics.length?`<div class="chart-rows">${topics.map(x=>`<div class="chart-row"><span class="chart-subject">${subject(x.subject).name}</span><span class="chart-topic" title="${esc(x.topic)}">${esc(x.topic)}</span><span class="chart-track"><i style="width:${Math.max(8,Math.round(x.count/maxTopic*100))}%"></i></span><b>${x.count}</b></div>`).join('')}</div>`:'<p class="chart-empty">录入题目后会显示类别统计</p>'}</section>${subjectPieChart(wrongBySubject)}</div><div class="overview-grid">${subjects.map(s=>`<button data-subject="${s.id}" class="overview-card"><span>${icon(s.icon)} ${s.name}</span><strong>${bySubject.get(s.id)||0}</strong><small>查看题目 →</small></button>`).join('')}</div>`;
+    mountOverviewDashboard(overview);
+    overviewDashboard.library=summarizeLibrary();
+    overviewDashboard.day=localDate(new Date());
     if(entering)refreshOverviewReview();
-  }
-  function questionCardHTML(q,order){
-    const s=subject(q.subject),selected=order>0;
-    const answerId='list-answer-'+esc(q.id);
-    const answerToggle=q.answer?`<button type="button" class="card-answer-toggle" aria-label="查看本题答案" aria-expanded="false" aria-controls="${answerId}">${icon('eye')}</button>`:'';
-    return `<article class="question-card ${selected?'selected':''}"><div class="card-top"><label class="question-select"><input type="checkbox" data-select-id="${esc(q.id)}" aria-label="选择题目：${esc(NoteSchema.topicName(q.subject,q.topic))}" ${selected?'checked':''}><span>本次打印</span>${order?`<em class="selection-order">第 ${order} 题</em>`:``}</label><div class="tags"><span class="tag subject" style="${style(s)}">${s.name}</span><span class="tag entry-kind-tag">${q.kind==='note'?'笔记':'错题'}</span>${NoteSchema.questionSource(q)?`<span class="tag entry-kind-tag">${esc(NoteSchema.questionSource(q))}</span>`: ''}<span class="topic-tag" title="${esc(NoteSchema.topicName(q.subject,q.topic))}">${esc(NoteSchema.topicName(q.subject,q.topic))}</span></div><span class="card-status ${q.mastered?'mastered':''}">${q.mastered?'✓ 已掌握':'○ 待复习'}</span></div><div class="question-text">${richQuestion(q)}${questionOptionsHTML(q)}</div>${q.answer?`<div class="card-answer" id="${answerId}" tabindex="0"><b>答案</b><span class="card-answer-content">${richQuestion(q,'answer')}</span><span class="card-answer-placeholder">移到此处查看</span></div>`:''}<div class="card-bottom"><small>${q.demo?'示例题 · ':''}上传于 ${q.createdAt?new Date(q.createdAt).toLocaleDateString('zh-CN'):''}</small><div class="card-actions">${answerToggle}<button type="button" class="review-toggle" data-action="toggle-solution" data-id="${esc(q.id)}" aria-expanded="false" aria-controls="solution-${esc(q.id)}" title="展开或收起解析">${icon('book')}<span>解析</span><i class="chevron" aria-hidden="true"></i></button><label class="mastery-switch" title="点一下切换已掌握"><input type="checkbox" role="switch" class="mastery-toggle" data-mastery-id="${esc(q.id)}" aria-label="${esc(NoteSchema.topicName(q.subject,q.topic))}：已掌握" ${q.mastered?'checked':''}><span class="mastery-track" aria-hidden="true"></span><span class="mastery-label">${q.mastered?'已掌握':'待复习'}</span></label><button data-action="edit" data-id="${esc(q.id)}">${icon('edit')}编辑</button><button data-action="delete" data-id="${esc(q.id)}" class="delete" aria-label="删除题目">${icon('trash')}</button></div></div><div class="card-solution" id="solution-${esc(q.id)}" hidden><div class="solution-body"></div></div></article>`;
   }
   let stopListEndScroll=()=>{};
   function renderQuestionPage(pageItems){
     stopListEndScroll();
     const list=$('question-list');
-    if(!selectedSubject){list.innerHTML='';return;}
-    const selectionOrder=new Map([...selectedIds].map((id,index)=>[id,index+1]));
-    list.innerHTML=pageItems.length?pageItems.map(q=>questionCardHTML(q,selectionOrder.get(q.id)||0)).join(''):emptyStateHTML();
+    if(!selectedSubject){renderCollection(null,list);return;}
+    syncCollectionSelection();
+    renderCollection(pageItems.length
+      ?collectionNode(Vue.Fragment,pageItems.map(question=>collectionNode(QuestionCard,{
+        key:question.id+'|'+question.updatedAt,question
+      })))
+      :collectionNode('div',{class:'collection-empty',innerHTML:emptyStateHTML()}),list);
   }
   function paginationPages(pageCount,page){
     if(pageCount<=7)return Array.from({length:pageCount},(_,i)=>i+1);
@@ -457,19 +544,23 @@
   }
   function renderQuestionPagination(pageCount,itemCount){
     const pagination=$('question-pagination');
-    if(!selectedSubject||!itemCount){
-      pagination.innerHTML='';
-      return;
-    }
-    const pages=paginationPages(pageCount,currentPage).map(page=>page===null
-      ? '<span class="pagination-gap" aria-hidden="true">…</span>'
-      : `<button type="button" data-page="${page}" aria-label="第 ${page} 页"${page===currentPage?' aria-current="page"':''}>${page}</button>`
-    ).join('');
-    pagination.innerHTML=`<div class="pagination-pages">
-      <button type="button" data-page="${currentPage-1}" aria-label="上一页" title="上一页" ${currentPage===1?'disabled':''}>${icon('chevron-left')}</button>
-      ${pages}
-      <button type="button" data-page="${currentPage+1}" aria-label="下一页" title="下一页" ${currentPage===pageCount?'disabled':''}>${icon('chevron-right')}</button>
-    </div><span>共 ${itemCount} 道</span>`;
+    if(!selectedSubject||!itemCount){renderCollection(null,pagination);return;}
+    const h=collectionNode;
+    const pages=paginationPages(pageCount,currentPage).map((page,index)=>page===null
+      ?h('span',{class:'pagination-gap','aria-hidden':'true',key:'gap-'+index},'…')
+      :h('button',{type:'button','data-page':page,'aria-label':`第 ${page} 页`,
+        'aria-current':page===currentPage?'page':null,key:page},page));
+    const arrow=(page,label,iconName,disabled)=>h('button',{
+      type:'button','data-page':page,'aria-label':label,title:label,disabled,innerHTML:icon(iconName),key:iconName
+    });
+    renderCollection(h(Vue.Fragment,[
+      h('div',{class:'pagination-pages'},[
+        arrow(currentPage-1,'上一页','chevron-left',currentPage===1),
+        ...pages,
+        arrow(currentPage+1,'下一页','chevron-right',currentPage===pageCount)
+      ]),
+      h('span',`共 ${itemCount} 道`)
+    ]),pagination);
   }
 
   // 卡片内展开的解析内容：解析 + 方程式 + 备注
@@ -528,6 +619,86 @@
     stopListEndScroll=scrollToQuestionListEnd();
   };
 
+  /* ===== 21-collection-vue.js ===== */
+// Vue owns the question cards, pagination and subject-specific filter choices.
+  const {h:collectionNode,render:renderCollection}=Vue;
+  const selectionOrder=Vue.shallowRef(new Map());
+
+  function syncCollectionSelection(){
+    selectionOrder.value=new Map([...selectedIds].map((id,index)=>[id,index+1]));
+  }
+
+  const collectionIcon=name=>collectionNode('span',{innerHTML:icon(name)});
+  const QuestionCard={
+    props:['question'],
+    setup(props){
+      const {h,computed}=Vue;
+      const body=computed(()=>richQuestion(props.question)+questionOptionsHTML(props.question));
+      const answer=computed(()=>richQuestion(props.question,'answer'));
+      return ()=>{
+        const q=props.question;
+        const order=selectionOrder.value.get(q.id);
+        const course=subject(q.subject);
+        const topic=NoteSchema.topicName(q.subject,q.topic);
+        const source=NoteSchema.questionSource(q);
+        const answerId='list-answer-'+q.id;
+        const action=(name,label,children,attrs={})=>h('button',{
+          type:'button','data-action':name,'data-id':q.id,...attrs
+        },children||label);
+
+        return h('article',{class:['question-card',{selected:!!order}]},[
+          h('div',{class:'card-top'},[
+            h('label',{class:'question-select'},[
+              h('input',{type:'checkbox',checked:!!order,'data-select-id':q.id,'aria-label':'选择题目：'+topic}),
+              h('span','本次打印'),
+              order?h('em',{class:'selection-order'},'第 '+order+' 题'):null
+            ]),
+            h('div',{class:'tags'},[
+              h('span',{class:'tag subject',style:style(course)},course.name),
+              h('span',{class:'tag entry-kind-tag'},q.kind==='note'?'笔记':'错题'),
+              source?h('span',{class:'tag entry-kind-tag'},source):null,
+              h('span',{class:'topic-tag',title:topic},topic)
+            ]),
+            h('span',{class:['card-status',{mastered:q.mastered}]},q.mastered?'✓ 已掌握':'○ 待复习')
+          ]),
+          h('div',{class:'question-text',innerHTML:body.value}),
+          q.answer?h('div',{class:'card-answer',id:answerId,tabindex:0},[
+            h('b','答案'),h('span',{class:'card-answer-content',innerHTML:answer.value}),
+            h('span',{class:'card-answer-placeholder'},'移到此处查看')
+          ]):null,
+          h('div',{class:'card-bottom'},[
+            h('small',(q.demo?'示例题 · ':'')+'上传于 '+(q.createdAt?new Date(q.createdAt).toLocaleDateString('zh-CN'):'')),
+            h('div',{class:'card-actions'},[
+              q.answer?h('button',{type:'button',class:'card-answer-toggle','aria-label':'查看本题答案',
+                'aria-expanded':'false','aria-controls':answerId,innerHTML:icon('eye')}):null,
+              action('toggle-solution','解析',[collectionIcon('book'),h('span','解析'),h('i',{class:'chevron','aria-hidden':'true'})],
+                {class:'review-toggle','aria-expanded':'false','aria-controls':'solution-'+q.id,title:'展开或收起解析'}),
+              h('label',{class:'mastery-switch',title:'点一下切换已掌握'},[
+                h('input',{type:'checkbox',role:'switch',checked:!!q.mastered,'data-mastery-id':q.id,'aria-label':topic+'：已掌握'}),
+                h('span',{class:'mastery-track','aria-hidden':'true'}),
+                h('span',{class:'mastery-label'},q.mastered?'已掌握':'待复习')
+              ]),
+              action('edit','编辑',[collectionIcon('edit'),'编辑']),
+              action('delete','删除题目',[collectionIcon('trash')],{class:'delete','aria-label':'删除题目'})
+            ])
+          ]),
+          h('div',{class:'card-solution',id:'solution-'+q.id,hidden:true},[h('div',{class:'solution-body'})])
+        ]);
+      };
+    }
+  };
+
+  function renderFilterTopics({id,topics}){
+    const h=collectionNode;
+    const choices=topics.map(topic=>h('label',{class:'topic-option',key:topic},[
+      h('input',{name:'topic',type:'checkbox',value:topic}),
+      h('span',NoteSchema.topicName(id,topic))
+    ]));
+    renderCollection(h(Vue.Fragment,choices.length?choices:[h('span',{class:'no-topics'},'暂无题目类别')]),$('topic-options-filter'));
+    // The native form owns edits until Apply. Reopen with the applied values.
+    for(const input of $('topic-options-filter').querySelectorAll('input'))input.checked=topicFilters.has(input.value);
+  }
+
   /* ===== 30-mascot.js ===== */
 // 侧栏比格多栋表情与点击动效。
   const mascotReactions=[
@@ -581,7 +752,7 @@
     renderAll();
     if(typeof restoreScrollPosition==='function')restoreScrollPosition();
   }
-  document.addEventListener('click',async e=>{const s=e.target.closest('[data-subject]');if(s)selectSubject(s.dataset.subject);const a=e.target.closest('[data-action]');if(!a)return;const q=state.questions.find(q=>q.id===a.dataset.id);if(a.dataset.action==='add')openEditor();if(a.dataset.action==='toggle-solution'){const card=a.closest('.question-card');const panel=card?.querySelector('.card-solution');if(panel&&q){const open=panel.hidden;if(open)revealCardSolution(panel,q);panel.hidden=!open;a.setAttribute('aria-expanded',String(open));card.classList.toggle('solution-open',open);}return;}if(a.dataset.action==='reset-filter')resetFilters();if(a.dataset.action==='edit'&&q)openEditor(q);if(a.dataset.action==='mastery'&&q){if(await commitMastery([q.id],!q.mastered)){renderAll();toast(q.mastered?'已标记为待复习':'已标记为已掌握');}}if(a.dataset.action==='delete'&&q)confirmDelete(q);});
+  document.addEventListener('click',async e=>{const s=e.target.closest('[data-subject]');if(s)selectSubject(s.dataset.subject);const a=e.target.closest('[data-action]');if(!a)return;const q=state.questions.find(q=>q.id===a.dataset.id);if(a.dataset.action==='add')openEditor();if(a.dataset.action==='toggle-solution'){const card=a.closest('.question-card');const panel=card?.querySelector('.card-solution');if(panel&&q){const open=panel.hidden;if(open)revealCardSolution(panel,q);panel.hidden=!open;a.setAttribute('aria-expanded',String(open));}return;}if(a.dataset.action==='reset-filter')resetFilters();if(a.dataset.action==='edit'&&q)openEditor(q);if(a.dataset.action==='mastery'&&q){if(await commitMastery([q.id],!q.mastered)){renderAll();toast(q.mastered?'已标记为待复习':'已标记为已掌握');}}if(a.dataset.action==='delete'&&q)confirmDelete(q);});
   document.addEventListener('click',e=>{const b=e.target.closest('[data-image]');if(!b)return;$('image-large').src=b.dataset.image;$('image-large').alt=b.dataset.alt;$('image-caption').textContent=b.dataset.alt;$('image-dialog').showModal();});$('image-close').onclick=()=>$('image-dialog').close();
   const filterTrigger=$('collection-filter-open');
   const filterDialog=$('collection-filter-dialog');
@@ -618,12 +789,7 @@
     }
     $('date-from').value=datePreset==='custom'?dateFrom:'';
     $('date-to').value=datePreset==='custom'?dateTo:'';
-    const {id,topics}=subject(selectedSubject);
-    const choices=$('topic-options-filter');
-    choices.innerHTML=topics.map(topic=>
-      `<label class="topic-option"><input name="topic" type="checkbox" value="${esc(topic)}"><span>${esc(NoteSchema.topicName(id,topic))}</span></label>`
-    ).join('')||'<span class="no-topics">暂无题目类别</span>';
-    for(const input of choices.querySelectorAll('input'))input.checked=topicFilters.has(input.value);
+    renderFilterTopics(subject(selectedSubject));
     filterDialog.showModal();
     filterTrigger.setAttribute('aria-expanded','true');
     filterForm.querySelector('.collection-filter-content').scrollTop=0;
@@ -824,7 +990,7 @@
     button.setAttribute('aria-label',show?'隐藏本题答案':'查看本题答案');
   });
 
-  $('question-list').onchange=async e=>{const masteryId=e.target.dataset.masteryId;if(masteryId){const q=state.questions.find(q=>q.id===masteryId);if(!q)return;const mastered=e.target.checked;e.target.disabled=true;const ok=await commitMastery([masteryId],mastered);if(!ok){e.target.checked=!mastered;renderAll();return;}renderAll();toast(mastered?'已标记为已掌握':'已改回待复习');return;}const id=e.target.dataset.selectId;if(!id)return;e.target.checked?selectedIds.add(id):selectedIds.delete(id);{const label=e.target.closest('.question-select');if(label){label.querySelector('.selection-order')?.remove();const order=selectedIds.has(id)?Array.from(selectedIds).indexOf(id)+1:0;if(order){const em=document.createElement('em');em.className='selection-order';em.textContent='第 '+order+' 题';label.append(em);}}e.target.closest('.question-card')?.classList.toggle('selected',selectedIds.has(id));}renderSelection(currentFilteredItems);updatePreview(false,e.target.checked);};
+  $('question-list').onchange=async e=>{const masteryId=e.target.dataset.masteryId;if(masteryId){const q=state.questions.find(q=>q.id===masteryId);if(!q)return;const mastered=e.target.checked;e.target.disabled=true;const ok=await commitMastery([masteryId],mastered);e.target.disabled=false;if(!ok){e.target.checked=!mastered;renderAll();return;}renderAll();toast(mastered?'已标记为已掌握':'已改回待复习');return;}const id=e.target.dataset.selectId;if(!id)return;e.target.checked?selectedIds.add(id):selectedIds.delete(id);syncCollectionSelection();renderSelection(currentFilteredItems);updatePreview(false,e.target.checked);};
   async function markSelected(mastered){if(!selectedIds.size){toast('请先勾选要标记的题目。');return;}const ids=[...selectedIds].filter(id=>state.questions.some(q=>q.id===id));const targets=ids.filter(id=>{const q=state.questions.find(x=>x.id===id);return !!q.mastered!==mastered;});if(!targets.length){toast(`已勾选的 ${ids.length} 道题已经是${mastered?'已掌握':'待复习'}状态`);return;}if(await commitMastery(targets,mastered)){renderAll();toast(`已将 ${targets.length} 道题标为${mastered?'已掌握':'待复习'}`+(ids.length>targets.length?`，其余 ${ids.length-targets.length} 道原本就是该状态。`:'。'));}}
   $('mark-mastered').onclick=()=>markSelected(true);
   $('mark-review').onclick=()=>markSelected(false);
@@ -887,10 +1053,16 @@
       row.classList.toggle('is-correct',row.dataset.optionKey===correctOption);
     }
     const content=$('editor-question-option-content');
-    if(optionsBox.hidden){content.replaceChildren();return;}
-    content.innerHTML=questionOptionsHTML({
-      id:editorImages.questionId,answerType,options:editorOptions(),images:editorImages.images({preview:true})
-    },correctOption);
+    const h=Vue.h;
+    const question={
+      id:editorImages.questionId,options:editorOptions(),images:editorImages.images({preview:true})
+    };
+    Vue.render(optionsBox.hidden?null:h('div',{class:'question-options'},
+      NoteSchema.optionKeys.map(key=>h('div',{key,class:{'is-correct':key===correctOption}},[
+        h('b',key+'.'),
+        h('div',{innerHTML:richContent(question,question.options[key])})
+      ]))
+    ),content);
   }
   function loadEditorAnswer(q){
     const type=q?.answerType||'text';
@@ -1164,7 +1336,12 @@
     for(const field of fields)editorFormulaErrors.set(field,formulaProblems(q,[field]));
     pendingFormulaFields.clear();
     const problems=formulaFields.flatMap(field=>editorFormulaErrors.get(field)||[]);
-    $('formula-check').classList.toggle('has-errors',!!problems.length);$('formula-check').textContent=problems.length?'公式待修正：'+problems.map(p=>formulaFieldName(p.field)+'：'+p.error).join('；'):'公式语法检查通过 · KaTeX + mhchem（不代表推导或反应结论已验证）';}
+    const status=$('formula-check');
+    status.classList.toggle('has-errors',!!problems.length);
+    Vue.render(Vue.createTextVNode(problems.length
+      ?'公式待修正：'+problems.map(p=>formulaFieldName(p.field)+'：'+p.error).join('；')
+      :'公式语法检查通过 · KaTeX + mhchem（不代表推导或反应结论已验证）'),status);
+  }
 
   let confirmAction=null;function showConfirm(title,message,label,action){$('confirm-title').textContent=title;$('confirm-message').textContent=message;$('confirm-ok').textContent=label;confirmAction=action;$('confirm-dialog').showModal();}$('confirm-cancel').onclick=()=>$('confirm-dialog').close();$('confirm-ok').onclick=()=>{$('confirm-dialog').close();confirmAction?.();};
   function confirmDelete(q){showConfirm('删除这道题？','删除前会保留一份本地历史快照，可从 data/history 恢复。','删除题目',async()=>{if(await commit({...state,questions:state.questions.filter(x=>x.id!==q.id)})){renderAll();toast('题目已删除');}});}
@@ -1406,13 +1583,14 @@
   let previewJob, optimizePrintOrder=false;
   const optimizeButton=$('optimize-print-order');
   const optimizeLabel=optimizeButton.querySelector('span');
+  optimizeLabel.replaceChildren();
   function updatePreview(force=false,showLastPage=false){
     clearTimeout(previewTimer);
     const items=editing?[draft()]:selectedSubject?selectedQuestions():[];
     const optimize=!editing&&items.length>1&&optimizePrintOrder;
     optimizeButton.disabled=editing||items.length<2;
     optimizeButton.setAttribute('aria-pressed',String(optimize));
-    optimizeLabel.textContent=optimize?'恢复勾选顺序':'自动调整顺序';
+    Vue.render(Vue.createTextVNode(optimize?'恢复勾选顺序':'自动调整顺序'),optimizeLabel);
     const title=editing?subject($('f-subject').value).name+'错题专题集':titleFor();
     const key=JSON.stringify([title,state.settings,optimize,items.map(({id,subject,topic,question,answer,answerType,options,explanation,notes,equation,images})=>[
       id,subject,topic,question,answer,answerType,options,explanation,notes,equation,images
@@ -1505,20 +1683,14 @@
     else toast('已恢复 '+selectedIds.size+' 道题'+(skipped?'，跳过 '+skipped+' 道已移除的题。':'。'));
   }
 
-  function printHistoryRow(record){
-    const item=document.createElement('li');
-    const button=document.createElement('button');
-    button.type='button';
-    const time=document.createElement('time');
-    time.dateTime=record.createdAt;
-    time.textContent=printHistoryTime.format(new Date(record.createdAt));
-    const count=document.createElement('span');
-    count.textContent=record.questionIds.length+' 道';
-    count.insertAdjacentHTML('beforeend',icon('chevron-right'));
-    button.append(time,count);
-    button.addEventListener('click',()=>restorePrintRecord(record));
-    item.append(button);
-    return item;
+  function renderPrintHistory(records){
+    const h=Vue.h;
+    Vue.render(h(Vue.Fragment,records.map(record=>h('li',{key:record.id},[
+      h('button',{type:'button',onClick:()=>restorePrintRecord(record)},[
+        h('time',{datetime:record.createdAt},printHistoryTime.format(new Date(record.createdAt))),
+        h('span',{innerHTML:record.questionIds.length+' 道'+icon('chevron-right')})
+      ])
+    ]))),printHistoryList);
   }
 
   $('print-history-button').onclick=async()=>{
@@ -1529,7 +1701,7 @@
     printHistoryRequest=request;
     $('print-history-title').textContent=subject(subjectId).name+'打印记录';
     printHistoryStatus.textContent='正在读取打印记录…';
-    printHistoryList.replaceChildren();
+    renderPrintHistory([]);
     printHistoryDialog.showModal();
     try{
       await printRequest;
@@ -1538,9 +1710,7 @@
       const {records}=await response.json();
       if(request.signal.aborted||!printHistoryDialog.open)return;
       printHistoryStatus.textContent=records.length?'点击一条记录，恢复当时的选题。':'本学科暂无打印记录。';
-      const rows=document.createDocumentFragment();
-      for(const record of records)rows.append(printHistoryRow(record));
-      printHistoryList.replaceChildren(rows);
+      renderPrintHistory(records);
     }catch{
       if(!request.signal.aborted&&printHistoryDialog.open)printHistoryStatus.textContent='打印记录读取失败。请关闭后重试。';
     }
@@ -1787,49 +1957,51 @@
     return [];
   }
 
-  function reviewChoicesHTML(question,choices,response){
-    const singleChoice=question.answerType==='single-choice';
-    const rows=choices.map(key=>{
-      const selected=response?.choice===key;
-      const correct=!!response&&question.answer===key;
-      const style=correct?' correct':selected?' incorrect':'';
-      const descriptionId='review-option-text-'+key;
-      return `<div class="review-choice${style}" data-review-option="${key}">
-        <button type="button" class="review-choice-button" aria-pressed="${selected}" ${response?'disabled':''}
-          ${singleChoice?`aria-describedby="${descriptionId}"`:''}>${key}</button>
-        ${singleChoice?`<div id="${descriptionId}" class="review-choice-text">${richContent(question,question.options[key])}</div>`:''}
-        ${correct?'<span class="review-choice-label">正确答案</span>':selected?'<span class="review-choice-label">你的选择</span>':''}
-      </div>`;
-    }).join('');
-    return `<div class="review-choices ${singleChoice?'review-single-choice':'review-judgment'}" role="group" aria-label="${singleChoice?'单选题':'判断题'}">${rows}</div>`;
-  }
+  const reviewNode=Vue.h;
+  const paintReview=Vue.render;
 
-  function reviewFeedbackHTML(response,answerChanged){
-    if(!response)return '';
-    const message=response.correctAnswer===null?(response.correct?'已记录做对。':'已记录做错。'):
-      response.correct?'答对了。':(answerChanged?'答错了。当时的正确答案是 ':'答错了。正确答案是 ')+esc(response.correctAnswer)+'。';
-    return `<p class="review-answer-feedback ${response.correct?'correct':'incorrect'}" role="status" tabindex="-1">${message}</p>`;
-  }
-
-  function reviewQuestionHTML(question,position,response,solutionOpen){
+  function ReviewQuestion({question,position,response,solutionOpen}){
+    const h=reviewNode;
     const choices=reviewAnswerOptions(question);
+    const singleChoice=question.answerType==='single-choice';
     const changed=response&&response.correctAnswer!==(choices.length?question.answer:null);
     const fields=[['answer','答案'],['explanation','解析'],['equation','方程式'],['notes','备注']];
-    const solution=!choices.length||response?fields.filter(([key])=>question[key])
-      .map(([key,label])=>`<div><b>${label}</b>${richQuestion(question,key)}</div>`).join(''):'';
-    const selfGrade=!choices.length&&!response?`<div class="review-self-grade" role="group" aria-label="记录本题结果">
-      <button type="button" class="secondary" data-review-grade="right">${icon('check')}做对了</button>
-      <button type="button" class="secondary" data-review-grade="wrong">${icon('close')}做错了</button>
-    </div>`:'';
-    return `<article class="question-card review-card" data-review-question="${esc(question.id)}">
-      <h2 tabindex="-1">第 ${position+1} 题 · ${esc(subject(question.subject).name)} · ${esc(NoteSchema.topicName(question.subject,question.topic))}</h2>
-      <div class="question-text">${richQuestion(question)}</div>
-      ${choices.length?reviewChoicesHTML(question,choices,response):''}
-      ${reviewFeedbackHTML(response,changed)}
-      ${changed?'<p class="review-answer-updated">题库中的答案已更新，本次得分保留原作答结果。</p>':''}
-      ${solution?`<details class="review-solution"${solutionOpen?' open':''}><summary>查看答案和解析</summary>${solution}</details>`:''}
-      ${selfGrade}
-    </article>`;
+    const solution=!choices.length||response?fields.filter(([key])=>question[key]).map(([key,label])=>
+      h('div',{key},[h('b',label),h('span',{innerHTML:richQuestion(question,key)})])):[];
+
+    const options=choices.map(key=>{
+      const selected=response?.choice===key;
+      const correct=!!response&&question.answer===key;
+      const descriptionId='review-option-text-'+key;
+      return h('div',{key,class:['review-choice',{correct,incorrect:selected&&!correct}],'data-review-option':key},[
+        h('button',{type:'button',class:'review-choice-button','aria-pressed':String(selected),
+          disabled:!!response,'aria-describedby':singleChoice?descriptionId:null},key),
+        singleChoice?h('div',{id:descriptionId,class:'review-choice-text',innerHTML:richContent(question,question.options[key])}):null,
+        correct||selected?h('span',{class:'review-choice-label'},correct?'正确答案':'你的选择'):null
+      ]);
+    });
+
+    let feedback;
+    if(response){
+      const message=response.correctAnswer===null?(response.correct?'已记录做对。':'已记录做错。'):
+        response.correct?'答对了。':(changed?'答错了。当时的正确答案是 ':'答错了。正确答案是 ')+response.correctAnswer+'。';
+      feedback=h('p',{class:['review-answer-feedback',response.correct?'correct':'incorrect'],role:'status',tabindex:-1},message);
+    }
+    const grade=(value,iconName,label)=>h('button',{
+      type:'button',class:'secondary','data-review-grade':value,innerHTML:icon(iconName)+label
+    });
+    return h('article',{class:'question-card review-card','data-review-question':question.id},[
+      h('h2',{tabindex:-1},`第 ${position+1} 题 · ${subject(question.subject).name} · ${NoteSchema.topicName(question.subject,question.topic)}`),
+      h('div',{class:'question-text',innerHTML:richQuestion(question)}),
+      choices.length?h('div',{class:['review-choices',singleChoice?'review-single-choice':'review-judgment'],
+        role:'group','aria-label':singleChoice?'单选题':'判断题'},options):null,
+      feedback,
+      changed?h('p',{class:'review-answer-updated'},'题库中的答案已更新，本次得分保留原作答结果。'):null,
+      solution.length?h('details',{class:'review-solution',open:!!solutionOpen},[h('summary','查看答案和解析'),...solution]):null,
+      !choices.length&&!response?h('div',{class:'review-self-grade',role:'group','aria-label':'记录本题结果'},[
+        grade('right','check','做对了'),grade('wrong','close','做错了')
+      ]):null
+    ]);
   }
 
   const reviewPercent=new Intl.NumberFormat('zh-CN',{style:'percent',maximumFractionDigits:1});
@@ -1890,9 +2062,13 @@
       const scope=selector.value;
       topics.hidden=!scope;
       topics.open=false;
-      topicOptions.innerHTML=scope?subject(scope).topics.map(topic=>
-        `<label class="topic-option"><input type="checkbox" value="${esc(topic)}"><span>${esc(NoteSchema.topicName(scope,topic))}</span></label>`
-      ).join(''):'';
+      paintReview(scope?reviewNode(Vue.Fragment,{key:scope},subject(scope).topics.map(topic=>
+        reviewNode('label',{class:'topic-option',key:topic},[
+          reviewNode('input',{type:'checkbox',value:topic}),
+          reviewNode('span',NoteSchema.topicName(scope,topic))
+        ])
+      )):null,topicOptions);
+      for(const input of topicOptions.querySelectorAll('input'))input.checked=false;
     }
 
     function selectedTopics(){
@@ -1956,7 +2132,7 @@
         entries=[];
         indicesByPosition=undefined;
         $('review-missing').textContent='';
-        results.replaceChildren();
+        paintReview(null,results);
         return;
       }
 
@@ -1973,7 +2149,7 @@
       $('review-accuracy').textContent=`已作答 ${record.answered} / ${record.total} 道 · ${reviewAccuracy(record)}`;
       $('review-missing').textContent=entries.length<record.total?`已跳过 ${record.total-entries.length} 道从错题本移除的题。`:'';
       if(!current){
-        results.innerHTML='<p class="review-empty">本次记录里的题目已全部移除。</p>';
+        paintReview(reviewNode('p',{class:'review-empty'},'本次记录里的题目已全部移除。'),results);
         return;
       }
       const {question,position}=current;
@@ -1981,7 +2157,7 @@
       const previousCard=results.firstElementChild;
       const sameQuestion=previousCard?.dataset.reviewQuestion===question.id;
       const solutionOpen=sameQuestion&&previousCard.querySelector('.review-solution[open]');
-      results.innerHTML=reviewQuestionHTML(question,position,response,solutionOpen);
+      paintReview(reviewNode(ReviewQuestion,{key:question.id,question,position,response,solutionOpen:!!solutionOpen}),results);
       if(!sameQuestion)results.scrollTop=0;
     }
 
@@ -2071,34 +2247,39 @@
       start.focus({preventScroll:true});
     };
 
+    let displayedHistory=[];
     function openHistory(){
       if(busy)return;
       historyDialog.showModal();
       historyStatus.textContent='正在读取复习记录…';
-      historyList.replaceChildren();
+      displayedHistory=[];
+      paintReview(null,historyList);
       perform(()=>reviewRequest(),renderHistory);
     }
 
     function renderHistory({records}){
       historyStatus.textContent=records.length?'':'还没有复习记录。';
-      historyList.innerHTML=records.map(saved=>{
+      displayedHistory=records;
+      const h=reviewNode;
+      paintReview(h(Vue.Fragment,records.map(saved=>{
         const scope=reviewScopeLabel(saved);
         const time=timeFormat.format(new Date(saved.updatedAt));
         const categories=saved.topics.map(id=>NoteSchema.topicName(saved.subject,id)).join('、');
-        return `<li>
-          <button type="button" class="review-history-open" data-review-session="${esc(saved.id)}">
-            <span class="review-history-description">
-              <strong>${esc(scope)} · ${saved.total} 题</strong>
-              <time datetime="${esc(saved.updatedAt)}">${esc(time)}</time>
-              ${categories?`<small>${esc(categories)}</small>`:''}
-              <small>第 ${saved.position+1} / ${saved.total} 题 · 已作答 ${saved.answered} 道 <span class="review-history-accuracy">${reviewAccuracy(saved)}</span></small>
-            </span>
-            <span class="review-history-continue">${saved.answered===saved.total?'查看':'继续'}${icon('chevron-right')}</span>
-          </button>
-          <button type="button" class="secondary review-history-delete" data-review-delete="${esc(saved.id)}"
-            aria-label="${esc('删除复习记录 '+scope+' '+time)}">${icon('trash')}删除</button>
-        </li>`;
-      }).join('');
+        return h('li',{key:saved.id},[
+          h('button',{type:'button',class:'review-history-open','data-review-session':saved.id},[
+            h('span',{class:'review-history-description'},[
+              h('strong',scope+' · '+saved.total+' 题'),
+              h('time',{datetime:saved.updatedAt},time),
+              categories?h('small',categories):null,
+              h('small',[`第 ${saved.position+1} / ${saved.total} 题 · 已作答 ${saved.answered} 道 `,
+                h('span',{class:'review-history-accuracy'},reviewAccuracy(saved))])
+            ]),
+            h('span',{class:'review-history-continue',innerHTML:(saved.answered===saved.total?'查看':'继续')+icon('chevron-right')})
+          ]),
+          h('button',{type:'button',class:'secondary review-history-delete','data-review-delete':saved.id,
+            'aria-label':'删除复习记录 '+scope+' '+time,innerHTML:icon('trash')+'删除'})
+        ]);
+      })),historyList);
     }
 
     function confirmHistoryDelete(button){
@@ -2114,8 +2295,7 @@
           historyStatus.textContent='';
           perform(()=>reviewRequest(endpoint,'DELETE'),()=>{
             const neighbor=row?.nextElementSibling||row?.previousElementSibling;
-            if(row)row.remove();
-            else historyList.replaceChildren();
+            renderHistory({records:row?displayedHistory.filter(item=>item.id!==id):[]});
             historyStatus.textContent=historyList.childElementCount?'已删除复习记录。':'还没有复习记录。';
             if(historyDialog.open)(neighbor?.querySelector('[data-review-delete]')||historyClose).focus();
           });

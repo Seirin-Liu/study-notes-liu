@@ -2,13 +2,14 @@
   let previewJob, optimizePrintOrder=false;
   const optimizeButton=$('optimize-print-order');
   const optimizeLabel=optimizeButton.querySelector('span');
+  optimizeLabel.replaceChildren();
   function updatePreview(force=false,showLastPage=false){
     clearTimeout(previewTimer);
     const items=editing?[draft()]:selectedSubject?selectedQuestions():[];
     const optimize=!editing&&items.length>1&&optimizePrintOrder;
     optimizeButton.disabled=editing||items.length<2;
     optimizeButton.setAttribute('aria-pressed',String(optimize));
-    optimizeLabel.textContent=optimize?'恢复勾选顺序':'自动调整顺序';
+    Vue.render(Vue.createTextVNode(optimize?'恢复勾选顺序':'自动调整顺序'),optimizeLabel);
     const title=editing?subject($('f-subject').value).name+'错题专题集':titleFor();
     const key=JSON.stringify([title,state.settings,optimize,items.map(({id,subject,topic,question,answer,answerType,options,explanation,notes,equation,images})=>[
       id,subject,topic,question,answer,answerType,options,explanation,notes,equation,images
@@ -101,20 +102,14 @@
     else toast('已恢复 '+selectedIds.size+' 道题'+(skipped?'，跳过 '+skipped+' 道已移除的题。':'。'));
   }
 
-  function printHistoryRow(record){
-    const item=document.createElement('li');
-    const button=document.createElement('button');
-    button.type='button';
-    const time=document.createElement('time');
-    time.dateTime=record.createdAt;
-    time.textContent=printHistoryTime.format(new Date(record.createdAt));
-    const count=document.createElement('span');
-    count.textContent=record.questionIds.length+' 道';
-    count.insertAdjacentHTML('beforeend',icon('chevron-right'));
-    button.append(time,count);
-    button.addEventListener('click',()=>restorePrintRecord(record));
-    item.append(button);
-    return item;
+  function renderPrintHistory(records){
+    const h=Vue.h;
+    Vue.render(h(Vue.Fragment,records.map(record=>h('li',{key:record.id},[
+      h('button',{type:'button',onClick:()=>restorePrintRecord(record)},[
+        h('time',{datetime:record.createdAt},printHistoryTime.format(new Date(record.createdAt))),
+        h('span',{innerHTML:record.questionIds.length+' 道'+icon('chevron-right')})
+      ])
+    ]))),printHistoryList);
   }
 
   $('print-history-button').onclick=async()=>{
@@ -125,7 +120,7 @@
     printHistoryRequest=request;
     $('print-history-title').textContent=subject(subjectId).name+'打印记录';
     printHistoryStatus.textContent='正在读取打印记录…';
-    printHistoryList.replaceChildren();
+    renderPrintHistory([]);
     printHistoryDialog.showModal();
     try{
       await printRequest;
@@ -134,9 +129,7 @@
       const {records}=await response.json();
       if(request.signal.aborted||!printHistoryDialog.open)return;
       printHistoryStatus.textContent=records.length?'点击一条记录，恢复当时的选题。':'本学科暂无打印记录。';
-      const rows=document.createDocumentFragment();
-      for(const record of records)rows.append(printHistoryRow(record));
-      printHistoryList.replaceChildren(rows);
+      renderPrintHistory(records);
     }catch{
       if(!request.signal.aborted&&printHistoryDialog.open)printHistoryStatus.textContent='打印记录读取失败。请关闭后重试。';
     }

@@ -26,49 +26,51 @@
     return [];
   }
 
-  function reviewChoicesHTML(question,choices,response){
-    const singleChoice=question.answerType==='single-choice';
-    const rows=choices.map(key=>{
-      const selected=response?.choice===key;
-      const correct=!!response&&question.answer===key;
-      const style=correct?' correct':selected?' incorrect':'';
-      const descriptionId='review-option-text-'+key;
-      return `<div class="review-choice${style}" data-review-option="${key}">
-        <button type="button" class="review-choice-button" aria-pressed="${selected}" ${response?'disabled':''}
-          ${singleChoice?`aria-describedby="${descriptionId}"`:''}>${key}</button>
-        ${singleChoice?`<div id="${descriptionId}" class="review-choice-text">${richContent(question,question.options[key])}</div>`:''}
-        ${correct?'<span class="review-choice-label">正确答案</span>':selected?'<span class="review-choice-label">你的选择</span>':''}
-      </div>`;
-    }).join('');
-    return `<div class="review-choices ${singleChoice?'review-single-choice':'review-judgment'}" role="group" aria-label="${singleChoice?'单选题':'判断题'}">${rows}</div>`;
-  }
+  const reviewNode=Vue.h;
+  const paintReview=Vue.render;
 
-  function reviewFeedbackHTML(response,answerChanged){
-    if(!response)return '';
-    const message=response.correctAnswer===null?(response.correct?'已记录做对。':'已记录做错。'):
-      response.correct?'答对了。':(answerChanged?'答错了。当时的正确答案是 ':'答错了。正确答案是 ')+esc(response.correctAnswer)+'。';
-    return `<p class="review-answer-feedback ${response.correct?'correct':'incorrect'}" role="status" tabindex="-1">${message}</p>`;
-  }
-
-  function reviewQuestionHTML(question,position,response,solutionOpen){
+  function ReviewQuestion({question,position,response,solutionOpen}){
+    const h=reviewNode;
     const choices=reviewAnswerOptions(question);
+    const singleChoice=question.answerType==='single-choice';
     const changed=response&&response.correctAnswer!==(choices.length?question.answer:null);
     const fields=[['answer','答案'],['explanation','解析'],['equation','方程式'],['notes','备注']];
-    const solution=!choices.length||response?fields.filter(([key])=>question[key])
-      .map(([key,label])=>`<div><b>${label}</b>${richQuestion(question,key)}</div>`).join(''):'';
-    const selfGrade=!choices.length&&!response?`<div class="review-self-grade" role="group" aria-label="记录本题结果">
-      <button type="button" class="secondary" data-review-grade="right">${icon('check')}做对了</button>
-      <button type="button" class="secondary" data-review-grade="wrong">${icon('close')}做错了</button>
-    </div>`:'';
-    return `<article class="question-card review-card" data-review-question="${esc(question.id)}">
-      <h2 tabindex="-1">第 ${position+1} 题 · ${esc(subject(question.subject).name)} · ${esc(NoteSchema.topicName(question.subject,question.topic))}</h2>
-      <div class="question-text">${richQuestion(question)}</div>
-      ${choices.length?reviewChoicesHTML(question,choices,response):''}
-      ${reviewFeedbackHTML(response,changed)}
-      ${changed?'<p class="review-answer-updated">题库中的答案已更新，本次得分保留原作答结果。</p>':''}
-      ${solution?`<details class="review-solution"${solutionOpen?' open':''}><summary>查看答案和解析</summary>${solution}</details>`:''}
-      ${selfGrade}
-    </article>`;
+    const solution=!choices.length||response?fields.filter(([key])=>question[key]).map(([key,label])=>
+      h('div',{key},[h('b',label),h('span',{innerHTML:richQuestion(question,key)})])):[];
+
+    const options=choices.map(key=>{
+      const selected=response?.choice===key;
+      const correct=!!response&&question.answer===key;
+      const descriptionId='review-option-text-'+key;
+      return h('div',{key,class:['review-choice',{correct,incorrect:selected&&!correct}],'data-review-option':key},[
+        h('button',{type:'button',class:'review-choice-button','aria-pressed':String(selected),
+          disabled:!!response,'aria-describedby':singleChoice?descriptionId:null},key),
+        singleChoice?h('div',{id:descriptionId,class:'review-choice-text',innerHTML:richContent(question,question.options[key])}):null,
+        correct||selected?h('span',{class:'review-choice-label'},correct?'正确答案':'你的选择'):null
+      ]);
+    });
+
+    let feedback;
+    if(response){
+      const message=response.correctAnswer===null?(response.correct?'已记录做对。':'已记录做错。'):
+        response.correct?'答对了。':(changed?'答错了。当时的正确答案是 ':'答错了。正确答案是 ')+response.correctAnswer+'。';
+      feedback=h('p',{class:['review-answer-feedback',response.correct?'correct':'incorrect'],role:'status',tabindex:-1},message);
+    }
+    const grade=(value,iconName,label)=>h('button',{
+      type:'button',class:'secondary','data-review-grade':value,innerHTML:icon(iconName)+label
+    });
+    return h('article',{class:'question-card review-card','data-review-question':question.id},[
+      h('h2',{tabindex:-1},`第 ${position+1} 题 · ${subject(question.subject).name} · ${NoteSchema.topicName(question.subject,question.topic)}`),
+      h('div',{class:'question-text',innerHTML:richQuestion(question)}),
+      choices.length?h('div',{class:['review-choices',singleChoice?'review-single-choice':'review-judgment'],
+        role:'group','aria-label':singleChoice?'单选题':'判断题'},options):null,
+      feedback,
+      changed?h('p',{class:'review-answer-updated'},'题库中的答案已更新，本次得分保留原作答结果。'):null,
+      solution.length?h('details',{class:'review-solution',open:!!solutionOpen},[h('summary','查看答案和解析'),...solution]):null,
+      !choices.length&&!response?h('div',{class:'review-self-grade',role:'group','aria-label':'记录本题结果'},[
+        grade('right','check','做对了'),grade('wrong','close','做错了')
+      ]):null
+    ]);
   }
 
   const reviewPercent=new Intl.NumberFormat('zh-CN',{style:'percent',maximumFractionDigits:1});
@@ -129,9 +131,13 @@
       const scope=selector.value;
       topics.hidden=!scope;
       topics.open=false;
-      topicOptions.innerHTML=scope?subject(scope).topics.map(topic=>
-        `<label class="topic-option"><input type="checkbox" value="${esc(topic)}"><span>${esc(NoteSchema.topicName(scope,topic))}</span></label>`
-      ).join(''):'';
+      paintReview(scope?reviewNode(Vue.Fragment,{key:scope},subject(scope).topics.map(topic=>
+        reviewNode('label',{class:'topic-option',key:topic},[
+          reviewNode('input',{type:'checkbox',value:topic}),
+          reviewNode('span',NoteSchema.topicName(scope,topic))
+        ])
+      )):null,topicOptions);
+      for(const input of topicOptions.querySelectorAll('input'))input.checked=false;
     }
 
     function selectedTopics(){
@@ -195,7 +201,7 @@
         entries=[];
         indicesByPosition=undefined;
         $('review-missing').textContent='';
-        results.replaceChildren();
+        paintReview(null,results);
         return;
       }
 
@@ -212,7 +218,7 @@
       $('review-accuracy').textContent=`已作答 ${record.answered} / ${record.total} 道 · ${reviewAccuracy(record)}`;
       $('review-missing').textContent=entries.length<record.total?`已跳过 ${record.total-entries.length} 道从错题本移除的题。`:'';
       if(!current){
-        results.innerHTML='<p class="review-empty">本次记录里的题目已全部移除。</p>';
+        paintReview(reviewNode('p',{class:'review-empty'},'本次记录里的题目已全部移除。'),results);
         return;
       }
       const {question,position}=current;
@@ -220,7 +226,7 @@
       const previousCard=results.firstElementChild;
       const sameQuestion=previousCard?.dataset.reviewQuestion===question.id;
       const solutionOpen=sameQuestion&&previousCard.querySelector('.review-solution[open]');
-      results.innerHTML=reviewQuestionHTML(question,position,response,solutionOpen);
+      paintReview(reviewNode(ReviewQuestion,{key:question.id,question,position,response,solutionOpen:!!solutionOpen}),results);
       if(!sameQuestion)results.scrollTop=0;
     }
 
@@ -310,34 +316,39 @@
       start.focus({preventScroll:true});
     };
 
+    let displayedHistory=[];
     function openHistory(){
       if(busy)return;
       historyDialog.showModal();
       historyStatus.textContent='正在读取复习记录…';
-      historyList.replaceChildren();
+      displayedHistory=[];
+      paintReview(null,historyList);
       perform(()=>reviewRequest(),renderHistory);
     }
 
     function renderHistory({records}){
       historyStatus.textContent=records.length?'':'还没有复习记录。';
-      historyList.innerHTML=records.map(saved=>{
+      displayedHistory=records;
+      const h=reviewNode;
+      paintReview(h(Vue.Fragment,records.map(saved=>{
         const scope=reviewScopeLabel(saved);
         const time=timeFormat.format(new Date(saved.updatedAt));
         const categories=saved.topics.map(id=>NoteSchema.topicName(saved.subject,id)).join('、');
-        return `<li>
-          <button type="button" class="review-history-open" data-review-session="${esc(saved.id)}">
-            <span class="review-history-description">
-              <strong>${esc(scope)} · ${saved.total} 题</strong>
-              <time datetime="${esc(saved.updatedAt)}">${esc(time)}</time>
-              ${categories?`<small>${esc(categories)}</small>`:''}
-              <small>第 ${saved.position+1} / ${saved.total} 题 · 已作答 ${saved.answered} 道 <span class="review-history-accuracy">${reviewAccuracy(saved)}</span></small>
-            </span>
-            <span class="review-history-continue">${saved.answered===saved.total?'查看':'继续'}${icon('chevron-right')}</span>
-          </button>
-          <button type="button" class="secondary review-history-delete" data-review-delete="${esc(saved.id)}"
-            aria-label="${esc('删除复习记录 '+scope+' '+time)}">${icon('trash')}删除</button>
-        </li>`;
-      }).join('');
+        return h('li',{key:saved.id},[
+          h('button',{type:'button',class:'review-history-open','data-review-session':saved.id},[
+            h('span',{class:'review-history-description'},[
+              h('strong',scope+' · '+saved.total+' 题'),
+              h('time',{datetime:saved.updatedAt},time),
+              categories?h('small',categories):null,
+              h('small',[`第 ${saved.position+1} / ${saved.total} 题 · 已作答 ${saved.answered} 道 `,
+                h('span',{class:'review-history-accuracy'},reviewAccuracy(saved))])
+            ]),
+            h('span',{class:'review-history-continue',innerHTML:(saved.answered===saved.total?'查看':'继续')+icon('chevron-right')})
+          ]),
+          h('button',{type:'button',class:'secondary review-history-delete','data-review-delete':saved.id,
+            'aria-label':'删除复习记录 '+scope+' '+time,innerHTML:icon('trash')+'删除'})
+        ]);
+      })),historyList);
     }
 
     function confirmHistoryDelete(button){
@@ -353,8 +364,7 @@
           historyStatus.textContent='';
           perform(()=>reviewRequest(endpoint,'DELETE'),()=>{
             const neighbor=row?.nextElementSibling||row?.previousElementSibling;
-            if(row)row.remove();
-            else historyList.replaceChildren();
+            renderHistory({records:row?displayedHistory.filter(item=>item.id!==id):[]});
             historyStatus.textContent=historyList.childElementCount?'已删除复习记录。':'还没有复习记录。';
             if(historyDialog.open)(neighbor?.querySelector('[data-review-delete]')||historyClose).focus();
           });

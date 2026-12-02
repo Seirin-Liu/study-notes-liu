@@ -38,10 +38,16 @@
       row.classList.toggle('is-correct',row.dataset.optionKey===correctOption);
     }
     const content=$('editor-question-option-content');
-    if(optionsBox.hidden){content.replaceChildren();return;}
-    content.innerHTML=questionOptionsHTML({
-      id:editorImages.questionId,answerType,options:editorOptions(),images:editorImages.images({preview:true})
-    },correctOption);
+    const h=Vue.h;
+    const question={
+      id:editorImages.questionId,options:editorOptions(),images:editorImages.images({preview:true})
+    };
+    Vue.render(optionsBox.hidden?null:h('div',{class:'question-options'},
+      NoteSchema.optionKeys.map(key=>h('div',{key,class:{'is-correct':key===correctOption}},[
+        h('b',key+'.'),
+        h('div',{innerHTML:richContent(question,question.options[key])})
+      ]))
+    ),content);
   }
   function loadEditorAnswer(q){
     const type=q?.answerType||'text';
@@ -315,7 +321,12 @@
     for(const field of fields)editorFormulaErrors.set(field,formulaProblems(q,[field]));
     pendingFormulaFields.clear();
     const problems=formulaFields.flatMap(field=>editorFormulaErrors.get(field)||[]);
-    $('formula-check').classList.toggle('has-errors',!!problems.length);$('formula-check').textContent=problems.length?'公式待修正：'+problems.map(p=>formulaFieldName(p.field)+'：'+p.error).join('；'):'公式语法检查通过 · KaTeX + mhchem（不代表推导或反应结论已验证）';}
+    const status=$('formula-check');
+    status.classList.toggle('has-errors',!!problems.length);
+    Vue.render(Vue.createTextVNode(problems.length
+      ?'公式待修正：'+problems.map(p=>formulaFieldName(p.field)+'：'+p.error).join('；')
+      :'公式语法检查通过 · KaTeX + mhchem（不代表推导或反应结论已验证）'),status);
+  }
 
   let confirmAction=null;function showConfirm(title,message,label,action){$('confirm-title').textContent=title;$('confirm-message').textContent=message;$('confirm-ok').textContent=label;confirmAction=action;$('confirm-dialog').showModal();}$('confirm-cancel').onclick=()=>$('confirm-dialog').close();$('confirm-ok').onclick=()=>{$('confirm-dialog').close();confirmAction?.();};
   function confirmDelete(q){showConfirm('删除这道题？','删除前会保留一份本地历史快照，可从 data/history 恢复。','删除题目',async()=>{if(await commit({...state,questions:state.questions.filter(x=>x.id!==q.id)})){renderAll();toast('题目已删除');}});}

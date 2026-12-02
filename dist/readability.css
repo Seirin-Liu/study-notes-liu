@@ -747,8 +747,8 @@ dialog::backdrop{background:rgba(31,35,40,.45)}
   transform:rotate(45deg) translateY(-1px);
   transition:transform .18s ease;
 }
-.question-card.solution-open .review-toggle{color:#0969da}
-.question-card.solution-open .review-toggle .chevron{transform:rotate(-135deg) translateY(-1px)}
+.question-card .review-toggle[aria-expanded="true"]{color:#0969da}
+.question-card .review-toggle[aria-expanded="true"] .chevron{transform:rotate(-135deg) translateY(-1px)}
 
 /* 展开的解析面板 */
 .card-solution{
@@ -879,7 +879,8 @@ dialog::backdrop{background:rgba(31,35,40,.45)}
   gap: 16px;
   margin-bottom: 20px;
 }
-.overview-breakdown > .category-chart { margin-bottom: 0; }
+.overview-chart-host { display: contents; }
+.overview-breakdown .category-chart { margin-bottom: 0; }
 .subject-pie-plot { position: relative; margin-bottom: 16px; }
 .subject-pie { display: block; width: min(100%, 168px); margin: 0 auto; }
 .subject-pie [data-chart-hint] { pointer-events: visiblePainted; stroke: #fff; stroke-width: 0.8; }
