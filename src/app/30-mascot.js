@@ -1,4 +1,6 @@
 // 侧栏比格多栋表情与点击动效。
+import { $ } from "./00-core.js";
+
   const mascotReactions=[
     {motion:'original',file:'brand-dog.png',clickFile:'brand-dog-wave.png',name:'挥拳的比格多栋',src:'/brand-dog.png'},
     {motion:'smug',file:'beagle-smug.png',name:'得意的比格多栋'},
@@ -24,3 +26,5 @@
     };
     button.addEventListener('animationend',e=>{if(e.target===button)button.classList.remove('is-playing');});
   }
+
+export { initHomeMascot };

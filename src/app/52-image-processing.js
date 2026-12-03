@@ -1,4 +1,7 @@
 // 本地题图处理：共享预览和导出的旋转、裁切及色调计算。
+import { $ } from "./00-core.js";
+import { editorImages } from "./50-editor.js";
+
   function drawProcessedImage(canvas,image,settings,maxEdge,maxPixels){
     const radians=(settings.turn+settings.angle)*Math.PI/180;
     const cosine=Math.abs(Math.cos(radians)),sine=Math.abs(Math.sin(radians));
@@ -217,4 +220,5 @@
     canvas.addEventListener('pointerup',event=>{moveCrop(event);if(drag?.pointer===event.pointerId)drag=null;});
     canvas.addEventListener('lostpointercapture',event=>{if(drag?.pointer===event.pointerId)drag=null;});
   }
-  initImageProcessing();
+
+export { initImageProcessing };

@@ -1,4 +1,7 @@
 // 题干/答案等正文渲染：LaTeX 公式、题图位置标记。卡片与打印预览共用。
+import { esc, imageUrl } from "./00-core.js";
+import { Formula, ImageReferences, NoteSchema } from "./browser-services.js";
+
   function richContent(q,text,equation=false){
     function renderImage(image,scale=null){const src=imageUrl(q,image);return '<span class="question-inline-image"'+(scale?' data-image-scale="'+scale+'" style="'+ImageReferences.style(scale)+'"':'')+'><button type="button" class="image-thumb" data-image="'+esc(src)+'" data-alt="'+esc(image.alt)+'"><img src="'+esc(src)+'" alt="'+esc(image.alt)+'" loading="lazy"><small>'+esc(image.alt)+'</small></button></span>';}
     return ImageReferences.parts(text).map(part=>{
@@ -20,3 +23,5 @@
       `<div${key===correctOption?' class="is-correct"':''}><b>${key}.</b><div>${richContent(q,q.options[key])}</div></div>`
     ).join('')}</div>`;
   }
+
+export { questionOptionsHTML, richContent, richQuestion };

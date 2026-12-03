@@ -4,8 +4,8 @@
   "private": true,
   "description": "Local file-backed study notebook with offline KaTeX and mhchem rendering",
   "scripts": {
-    "build": "node scripts/build-app.mjs",
-    "dev": "node server.mjs",
+    "build": "node scripts/sync-topics.mjs && vite build",
+    "dev": "vite",
     "start": "node server.mjs",
     "test": "node --test tests/local.test.mjs && node tests/chemistry.cjs",
     "validate": "node scripts/validate.mjs",
@@ -13,8 +13,11 @@
     "pack:local": "python3 scripts/package-local.py"
   },
   "devDependencies": {
+    "@vitejs/plugin-vue": "5.2.4",
     "katex": "0.16.30",
-    "vue": "3.5.46"
+    "vite": "6.4.6",
+    "vue": "3.5.46",
+    "vue-router": "4.6.5"
   },
   "engines": {
     "node": ">=18"

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const Schema=require('../dist/data-schema.js');
-const source=fs.readFileSync(require.resolve('../dist/app.js'),'utf8');
+const source=fs.readFileSync(require.resolve('../src/app/50-editor.js'),'utf8');
 function setup(){
  let value='',html='',listener,subjectListener;
  const displayed={};

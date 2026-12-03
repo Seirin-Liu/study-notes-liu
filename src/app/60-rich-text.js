@@ -1,5 +1,29 @@
 // 轻量富文本：加粗（**…**）与下划线（__…__）的插入与取消，
+import { $, toast } from "./00-core.js";
+import { editorImages } from "./50-editor.js";
+
 // 同时支持 contenteditable 编辑层和普通 textarea 两种字段形态。
+    function editorFields(){return ['f-question','f-answer','f-explanation','f-notes'].map(id=>$(id)).filter(Boolean);}
+  let lastField=null;
+  function lastFocusedField(){
+    const fields=editorFields();
+    return fields.find(el=>el===document.activeElement)||(lastField&&fields.includes(lastField)?lastField:null)||$('f-question');
+  }
+  // 图片编辑器会把文字字段替换成 contenteditable 层（#rich-xxx），文字和选区都在那一层里。
+  function richEditorFor(field){
+    if(!field)return null;
+    const name=field.id.replace(/^f-/,'');
+    return document.getElementById('rich-'+name);
+  }
+  function richRangeIn(editor){
+    if(!editor)return null;
+    const selection=window.getSelection();
+    if(!selection||!selection.rangeCount)return null;
+    const range=selection.getRangeAt(0);
+    if(!editor.contains(range.commonAncestorContainer))return null;
+    return range;
+  }
+  function unwrapRich(editor,range,open,close){
     if(!range)return false;
     const text=range.toString();
     if(text.startsWith(open)&&text.endsWith(close)&&text.length>=open.length+close.length){
@@ -108,16 +132,18 @@
     const changed=removing?unwrapSelection(field,open,close):markSelection(field,open,close);
     toast(changed?(removing?'已取消':'已应用')+name:('选中文字没有'+name+'格式'));
   }
-  for(const button of document.querySelectorAll('[data-wrap]')){
+
+  export function bindRichText(){
+    for(const button of document.querySelectorAll('[data-wrap]')){
     button.addEventListener('mousedown',e=>e.preventDefault());
     button.onclick=()=>applyMark(button.dataset.wrap,button.closest('[data-tool-field]')?.dataset.toolField);
   }
-  document.addEventListener('focusin',e=>{if(e.target.id&&e.target.id.startsWith('f-'))lastField=e.target;});
-
-  for(const button of document.querySelectorAll('[data-text-color]')){
+    document.addEventListener('focusin',e=>{if(e.target.id&&e.target.id.startsWith('f-'))lastField=e.target;});
+    for(const button of document.querySelectorAll('[data-text-color]')){
     button.addEventListener('mousedown',e=>e.preventDefault());
     button.onclick=()=>{
       const field=button.closest('[data-tool-field]').dataset.toolField;
       if(!editorImages.colorSelection(field,button.dataset.textColor))toast('请选择文字或完整公式后再设置颜色');
     };
+  }
   }

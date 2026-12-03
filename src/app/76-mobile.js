@@ -1,4 +1,9 @@
 // 手机工具栏复用桌面控件，保持原有事件和禁用状态。
+import { router } from "../router.js";
+import { $ } from "./00-core.js";
+import { updatePreview } from "./55-preview.js";
+import { Printer } from "./browser-services.js";
+
 const mobileLayout=matchMedia('screen and (max-width: 640px)');
 function initMobileLayout(){
   const more=$('mobile-more'),toolbar=$('mobile-toolbar'),openPreview=$('mobile-show-preview');
@@ -53,8 +58,9 @@ function initMobileLayout(){
     if(event.key==='Escape'&&more.open){more.open=false;summary.focus();}
   });
   $('subject-nav').addEventListener('click',()=>setPreview(false));
-  window.addEventListener('popstate',()=>setPreview(false));
+  router.afterEach((to,from)=>{if(to.path!==from.path)setPreview(false);});
   mobileLayout.addEventListener('change',layout);
   layout();
 }
-initMobileLayout();
+
+export { initMobileLayout, mobileLayout };

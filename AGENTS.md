@@ -28,9 +28,9 @@
 
 ## 前端源码与构建
 
-- 前端源码在 `src/app/*.js`，构建顺序见 `scripts/build-app.mjs`。**改前端逻辑请改 `src/app/`，不要直接改 `dist/app.js`**，后者由构建覆盖。
-- 改完运行 `npm run build`（即 `node scripts/build-app.mjs`）生成 `dist/app.js`。它是单个 IIFE，所有模块共享同一闭包，浏览器仍只加载一个 `/app.js`，不使用全局变量。
-- `tests/build.test.cjs` 会检查 `dist/app.js` 与 `src/app/` 是否同步；忘记构建时测试失败。
+- Vue 应用入口在 `src/main.js`，路由在 `src/router.js`。页面和弹窗在 `src/pages/`，复用组件及交互逻辑在 `src/app/`。
+- `npm run dev` 启动支持热更新的本地开发服务。改完运行 `npm run build` 生成本地 Node 服务提供的网页与脚本。
+- `tests/build.test.cjs` 检查 Vite 的发布文件是否与源码同步。
 - 不改录题数据协议；前端改动后需跑 `node --test tests/*.test.cjs tests/*.test.mjs` 与 `node scripts/validate.mjs`。
 
 ## 平台支持

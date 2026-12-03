@@ -58,7 +58,9 @@ node scripts/validate.mjs
 
 ## 开发与验证
 
-浏览器加载由 `src/app/` 生成的 `dist/app.js`。修改前端逻辑后重建。新增题目使用现有录入脚本。项目共享题目示例见 [examples/new-question.json](examples/new-question.json)。
+前端使用 Vue 3、Vue Router 和 Vite。入口在 `src/main.js`，路由在 `src/router.js`，页面与弹窗在 `src/pages/`。开发时先运行 `npm ci`，再运行 `npm run dev`，打开终端显示的本机地址。开发服务支持热更新，并使用当前本地题库。
+
+运行 `npm run build` 更新 `dist/` 中的发布文件。日常使用可运行 `npm start` 或双击原启动文件，由 Node 服务提供离线网页、题库和历史记录。新增题目可使用录入脚本。项目共享题目示例见 [examples/new-question.json](examples/new-question.json)。
 
 ```sh
 npm run build

@@ -59,8 +59,8 @@ test('unmatched markers and underscore math are left alone',()=>{
 });
 
 test('editor exposes B and U buttons wired to the marker pairs',()=>{
- const html=fs.readFileSync(path.join(root,'dist/index.html'),'utf8');
- const app=fs.readFileSync(path.join(root,'dist/app.js'),'utf8');
+ const html=fs.readFileSync(path.join(root,'src/pages/QuestionEditorPage.vue'),'utf8');
+ const app=fs.readFileSync(path.join(root,'src/app/60-rich-text.js'),'utf8');
  assert.match(html,/data-wrap="bold"/);
  assert.match(html,/data-wrap="underline"/);
  assert.match(app,/bold:\['\*\*','\*\*'\]/);
@@ -68,7 +68,7 @@ test('editor exposes B and U buttons wired to the marker pairs',()=>{
 });
 
 test('B and U read the contenteditable layer, not the hidden textarea',()=>{
- const app=fs.readFileSync(path.join(root,'dist/app.js'),'utf8');
+ const app=fs.readFileSync(path.join(root,'src/app/60-rich-text.js'),'utf8');
  const images=fs.readFileSync(path.join(root,'dist/editor-images.js'),'utf8');
  // The image editor replaces f-* textareas with #rich-* contenteditable divs.
  assert.match(images,/editor\.id = 'rich-' \+ field/);
@@ -86,15 +86,15 @@ test('B and U read the contenteditable layer, not the hidden textarea',()=>{
 });
 
 test('removing formatting looks for markers outside the selection',()=>{
- const app=fs.readFileSync(path.join(root,'dist/app.js'),'utf8');
+ const app=fs.readFileSync(path.join(root,'src/app/60-rich-text.js'),'utf8');
  const fn=app.slice(app.indexOf('function unwrapRich'),app.indexOf('function markRich'));
  assert.match(fn,/slice\(s-open\.length,s\)/,'markers before the selection must be found');
  assert.match(fn,/slice\(e,e\+close\.length\)/,'markers after the selection must be found');
 });
 
 test('B and U are pure toggles with no extra cancel buttons',()=>{
- const html=fs.readFileSync(path.join(root,'dist/index.html'),'utf8');
- const app=fs.readFileSync(path.join(root,'dist/app.js'),'utf8');
+ const html=fs.readFileSync(path.join(root,'src/pages/QuestionEditorPage.vue'),'utf8');
+ const app=fs.readFileSync(path.join(root,'src/app/60-rich-text.js'),'utf8');
  // Clicking a marked word removes the mark, so a separate "取消B/取消U" pair is redundant.
  assert.ok(!html.includes('remove-bold'),'不应再有取消加粗按钮');
  assert.ok(!html.includes('remove-underline'),'不应再有取消下划线按钮');
@@ -114,7 +114,7 @@ test('saved colors preserve formatted text, complete formulas and nested colors'
 });
 
 test('the explanation toolbar targets the explanation and includes all formatting tools',()=>{
- const html=fs.readFileSync(path.join(root,'dist/index.html'),'utf8');
+ const html=fs.readFileSync(path.join(root,'src/pages/QuestionEditorPage.vue'),'utf8');
  const toolbar=html.match(/data-tool-field="explanation"[\s\S]*?<\/div>/)[0];
  for(const tool of ['explanation','fraction','power','chem','bold','underline','black','red','blue']){
    assert.ok(toolbar.includes('"'+tool+'"'));

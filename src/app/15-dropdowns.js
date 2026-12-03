@@ -1,4 +1,6 @@
 // All single-select fields share one popup. Native selects keep the values and form events.
+import { $ } from "./00-core.js";
+
   const dropdowns=new Map();
   let openDropdownField;
 
@@ -143,3 +145,5 @@
       if(event.target!==menu)closeDropdown(menu.contains(document.activeElement));
     },{capture:true,passive:true});
   }
+
+export { closeDropdown, focusDropdown, initDropdowns, syncDropdown };

@@ -1,17 +1,22 @@
 // 打印预览与保存设置的联动，以及富文本字段的定位工具。
+import { $, selectedQuestions, subject, subjects, toast, workspace } from "./00-core.js";
+import { collectionView, renderList } from "./20-render.js";
+import { draft, titleFor } from "./50-editor.js";
+import { Printer } from "./browser-services.js";
+import * as Vue from "vue";
+
   let previewJob, optimizePrintOrder=false;
-  const optimizeButton=$('optimize-print-order');
-  const optimizeLabel=optimizeButton.querySelector('span');
-  optimizeLabel.replaceChildren();
+  let optimizeButton;
+  export const printView=Vue.shallowReactive({optimize:false,canOptimize:false,records:[]});
+
   function updatePreview(force=false,showLastPage=false){
-    clearTimeout(previewTimer);
-    const items=editing?[draft()]:selectedSubject?selectedQuestions():[];
-    const optimize=!editing&&items.length>1&&optimizePrintOrder;
-    optimizeButton.disabled=editing||items.length<2;
-    optimizeButton.setAttribute('aria-pressed',String(optimize));
-    Vue.render(Vue.createTextVNode(optimize?'恢复勾选顺序':'自动调整顺序'),optimizeLabel);
-    const title=editing?subject($('f-subject').value).name+'错题专题集':titleFor();
-    const key=JSON.stringify([title,state.settings,optimize,items.map(({id,subject,topic,question,answer,answerType,options,explanation,notes,equation,images})=>[
+    clearTimeout(workspace.previewTimer);
+    const items=workspace.editing?[draft()]:workspace.selectedSubject?selectedQuestions():[];
+    const optimize=!workspace.editing&&items.length>1&&optimizePrintOrder;
+    printView.canOptimize=!workspace.editing&&items.length>1;
+    printView.optimize=optimize;
+    const title=workspace.editing?subject($('f-subject').value).name+'错题专题集':titleFor();
+    const key=JSON.stringify([title,workspace.state.settings,optimize,items.map(({id,subject,topic,question,answer,answerType,options,explanation,notes,equation,images})=>[
       id,subject,topic,question,answer,answerType,options,explanation,notes,equation,images
     ])]);
     if(!force&&previewJob?.key===key){
@@ -27,7 +32,7 @@
       showLastPage:showLastPage||(previewJob?.key===key&&previewJob.pending&&previewJob.showLastPage)
     };
     previewJob=job;
-    job.promise=Printer.render(items,state.settings,title,Object.fromEntries(subjects.map(s=>[s.id,s.name])),optimize).then(questionIds=>{
+    job.promise=Printer.render(items,workspace.state.settings,title,Object.fromEntries(subjects.map(s=>[s.id,s.name])),optimize).then(questionIds=>{
       job.pending=false;
       if(previewJob===job&&job.showLastPage)Printer.last();
       return questionIds;
@@ -39,13 +44,8 @@
     });
     return job.promise;
   }
-  optimizeButton.onclick=()=>{
-    optimizePrintOrder=!optimizePrintOrder;
-    updatePreview();
-  };
-  $('prev-page').onclick=()=>Printer.previous();$('next-page').onclick=()=>Printer.next();window.addEventListener('resize',Printer.scale);
 
-  const printButton=$('print-btn');
+  let printButton;
   let printRequest;
 
   async function savePrintRecord(subjectId,questionIds){
@@ -62,65 +62,68 @@
   }
 
   async function printSelection(){
-    const subjectId=selectedSubject;
-    const isDraft=editing;
+    const subjectId=workspace.selectedSubject;
+    const isDraft=workspace.editing;
     const preview=updatePreview();
     const questionIds=await preview;
-    if(printButton.disabled||!questionIds?.length||subjectId!==selectedSubject||
-      isDraft!==editing||updatePreview()!==preview)return;
+    if(printButton.disabled||!questionIds?.length||subjectId!==workspace.selectedSubject||
+      isDraft!==workspace.editing||updatePreview()!==preview)return;
 
     const record=!isDraft&&subjectId?savePrintRecord(subjectId,questionIds):null;
     window.print();
     await record;
   }
-  printButton.onclick=()=>{
-    if(printRequest)return;
-    printRequest=printSelection()
-      .catch(()=>toast('无法打开打印窗口。'))
-      .finally(()=>{printRequest=null;});
-  };
 
-  const printHistoryDialog=$('print-history-dialog');
-  const printHistoryList=$('print-history-list');
-  const printHistoryStatus=$('print-history-status');
+  let printHistoryDialog;
+  let printHistoryStatus;
   const printHistoryTime=new Intl.DateTimeFormat('zh-CN',{
     year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'
   });
   let printHistoryRequest;
 
   function restorePrintRecord(record){
-    if(record.subject!==selectedSubject||editing)return;
-    const subjectIds=new Set(state.questions.filter(q=>q.subject===record.subject).map(q=>q.id));
-    selectedIds=new Set(record.questionIds.filter(id=>subjectIds.has(id)));
+    if(record.subject!==workspace.selectedSubject||workspace.editing)return;
+    const subjectIds=new Set(workspace.state.questions.filter(q=>q.subject===record.subject).map(q=>q.id));
+    workspace.selectedIds=new Set(record.questionIds.filter(id=>subjectIds.has(id)));
     optimizePrintOrder=false;
-    renderList(currentFilteredItems,false);
+    renderList(collectionView.items,false);
     updatePreview();
     printHistoryDialog.close();
 
-    const skipped=record.questionIds.length-selectedIds.size;
-    if(!selectedIds.size)toast('这条记录的题目在当前学科已全部移除。');
-    else toast('已恢复 '+selectedIds.size+' 道题'+(skipped?'，跳过 '+skipped+' 道已移除的题。':'。'));
+    const skipped=record.questionIds.length-workspace.selectedIds.size;
+    if(!workspace.selectedIds.size)toast('这条记录的题目在当前学科已全部移除。');
+    else toast('已恢复 '+workspace.selectedIds.size+' 道题'+(skipped?'，跳过 '+skipped+' 道已移除的题。':'。'));
   }
 
-  function renderPrintHistory(records){
-    const h=Vue.h;
-    Vue.render(h(Vue.Fragment,records.map(record=>h('li',{key:record.id},[
-      h('button',{type:'button',onClick:()=>restorePrintRecord(record)},[
-        h('time',{datetime:record.createdAt},printHistoryTime.format(new Date(record.createdAt))),
-        h('span',{innerHTML:record.questionIds.length+' 道'+icon('chevron-right')})
-      ])
-    ]))),printHistoryList);
-  }
-
-  $('print-history-button').onclick=async()=>{
-    if(!selectedSubject||editing||printHistoryDialog.open)return;
-    const subjectId=selectedSubject;
+  export const formatPrintTime=date=>printHistoryTime.format(new Date(date));
+  export { restorePrintRecord };
+  export function bindPrinting(){
+    optimizeButton=$('optimize-print-order');
+    printButton=$('print-btn');
+    printHistoryDialog=$('print-history-dialog');
+    printHistoryStatus=$('print-history-status');
+    optimizeButton.onclick=()=>{
+    optimizePrintOrder=!optimizePrintOrder;
+    updatePreview();
+  };
+    $('prev-page').onclick=()=>Printer.previous();
+    $('next-page').onclick=()=>Printer.next();
+    window.addEventListener('resize',Printer.scale);
+    printButton.onclick=()=>{
+    if(printRequest)return;
+    printRequest=printSelection()
+      .catch(()=>toast('无法打开打印窗口。'))
+      .finally(()=>{printRequest=null;});
+  };
+    $('print-history-button').onclick=async()=>{
+    if(!workspace.selectedSubject||workspace.editing||printHistoryDialog.open)return;
+    const subjectId=workspace.selectedSubject;
     const request=new AbortController();
     printHistoryRequest?.abort();
     printHistoryRequest=request;
     $('print-history-title').textContent=subject(subjectId).name+'打印记录';
     printHistoryStatus.textContent='正在读取打印记录…';
-    renderPrintHistory([]);
+    printView.records=[];
     printHistoryDialog.showModal();
     try{
       await printRequest;
@@ -129,21 +132,20 @@
       const {records}=await response.json();
       if(request.signal.aborted||!printHistoryDialog.open)return;
       printHistoryStatus.textContent=records.length?'点击一条记录，恢复当时的选题。':'本学科暂无打印记录。';
-      renderPrintHistory(records);
+      printView.records=records;
     }catch{
       if(!request.signal.aborted&&printHistoryDialog.open)printHistoryStatus.textContent='打印记录读取失败。请关闭后重试。';
     }
   };
-  $('print-history-close').onclick=()=>printHistoryDialog.close();
-  printHistoryDialog.addEventListener('close',()=>{
+    $('print-history-close').onclick=()=>printHistoryDialog.close();
+    printHistoryDialog.addEventListener('close',()=>{
     if(!printHistoryDialog.open)printHistoryRequest?.abort();
   });
-  const previewCanvas = $('preview-canvas');
-  const previewDialog = $('pdf-preview-dialog');
-  const previewDialogBody = $('pdf-preview-dialog-body');
-  const closePreviewButton = $('pdf-preview-close');
-
-  if (previewCanvas && previewDialog && previewDialogBody && closePreviewButton) {
+    const previewCanvas=$('preview-canvas');
+    const previewDialog=$('pdf-preview-dialog');
+    const previewDialogBody=$('pdf-preview-dialog-body');
+    const closePreviewButton=$('pdf-preview-close');
+    if (previewCanvas && previewDialog && previewDialogBody && closePreviewButton) {
     function fitEnlargedPage() {
       const holder = previewDialogBody.firstElementChild;
       if (!previewDialog.open || !holder) return;
@@ -199,25 +201,6 @@
     });
     window.addEventListener('resize', fitEnlargedPage);
   }
+  }
 
-    function editorFields(){return ['f-question','f-answer','f-explanation','f-notes'].map(id=>$(id)).filter(Boolean);}
-  let lastField=null;
-  function lastFocusedField(){
-    const fields=editorFields();
-    return fields.find(el=>el===document.activeElement)||(lastField&&fields.includes(lastField)?lastField:null)||$('f-question');
-  }
-  // 图片编辑器会把文字字段替换成 contenteditable 层（#rich-xxx），文字和选区都在那一层里。
-  function richEditorFor(field){
-    if(!field)return null;
-    const name=field.id.replace(/^f-/,'');
-    return document.getElementById('rich-'+name);
-  }
-  function richRangeIn(editor){
-    if(!editor)return null;
-    const selection=window.getSelection();
-    if(!selection||!selection.rangeCount)return null;
-    const range=selection.getRangeAt(0);
-    if(!editor.contains(range.commonAncestorContainer))return null;
-    return range;
-  }
-  function unwrapRich(editor,range,open,close){
+export { updatePreview };

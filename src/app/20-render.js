@@ -1,10 +1,22 @@
 // 题库列表、学科导航与首页概览的 HTML 生成。
+import { router } from "../router.js";
+import { $, esc, filtered, icon, iconPaths, localDate, renderSelection, subject, subjects, workspace } from "./00-core.js";
+import { richQuestion } from "./10-format.js";
+import { overviewDashboard } from "./19-overview-vue.js";
+import { syncCollectionSelection } from "./21-collection-vue.js";
+import { renderFilterSummary } from "./40-selection.js";
+import { schedulePreview } from "./50-editor.js";
+import { reviewAccuracy } from "./65-review.js";
+import { scrollToQuestionListEnd } from "./75-scroll.js";
+import { NoteSchema } from "./browser-services.js";
+import * as Vue from "vue";
+
   let summarizedQuestions, librarySummary;
   function summarizeLibrary(){
-    if(summarizedQuestions===state.questions)return librarySummary;
+    if(summarizedQuestions===workspace.state.questions)return librarySummary;
     const bySubject=new Map(), wrongBySubject=new Map(), topicCounts=new Map(), byDay=new Map();
     const increment=(map,key)=>map.set(key,(map.get(key)||0)+1);
-    for(const q of state.questions){
+    for(const q of workspace.state.questions){
       increment(bySubject,q.subject);
       increment(byDay,localDate(q.createdAt));
       if(q.kind==='note')continue;
@@ -15,23 +27,51 @@
       topicCounts.set(key,item);
     }
     const topics=[...topicCounts.values()].sort((a,b)=>b.count-a.count||a.topic.localeCompare(b.topic,'zh-CN')).slice(0,8);
-    summarizedQuestions=state.questions;
+    summarizedQuestions=workspace.state.questions;
     return librarySummary={bySubject,wrongBySubject,topicCounts,topics,byDay};
   }
-  function renderNav(){document.body.classList.toggle('subject-selected',!!selectedSubject);document.body.classList.toggle('overview-mode',!selectedSubject);{const t=$('page-title');if(t)t.textContent=selectedSubject?subject(selectedSubject).name+'错题':'';const ti=$('page-title-icon');if(ti)ti.innerHTML=selectedSubject?icon(subject(selectedSubject).icon):'';}const reviewNav=$('review-nav');const {bySubject}=summarizeLibrary();$('subject-nav').innerHTML=`<button class="nav-item ${selectedSubject?'':'active'}" data-subject=""><span>${icon('book')}题库总览</span><small>${state.questions.length}</small></button>`+subjects.map(s=>`<button class="nav-item ${selectedSubject===s.id?'active':''}" data-subject="${s.id}"><span>${icon(s.icon)}${s.name}</span><small>${bySubject.get(s.id)||0}</small></button>`).join('');$('subject-nav').append(reviewNav);}
-  function dailyUploadChart(byDay,localDay){const days=Array.from({length:30},(_,i)=>{const date=new Date(localDay+'T12:00:00');date.setDate(date.getDate()-(29-i));const key=localDate(date);return {key,count:byDay.get(key)||0};});const max=Math.max(1,...days.map(day=>day.count));const total=days.reduce((sum,day)=>sum+day.count,0);return `<section class="daily-chart" aria-label="近 30 天每日上传记录数量"><div class="chart-heading"><div><h3>每日上传</h3><p>近 30 天 · 含错题与笔记</p></div><span>${total} 条新记录</span></div><div class="daily-bars" data-overview-plot role="img" aria-label="${days.map(day=>`${day.key}：${day.count} 道`).join('；')}">${days.map((day,i)=>`<div class="daily-day" data-chart-hint="${day.key} · ${day.count} 条"><div class="daily-bar-track"><span class="daily-bar ${day.count?'has-data':''}" style="height:${day.count?Math.max(8,Math.round(day.count/max*100)):3}%"></span></div><span class="daily-tick">${i===0||i===9||i===19||i===29?esc(day.key.slice(5)):''}</span></div>`).join('')}<span class="overview-chart-tooltip" aria-hidden="true" hidden></span></div></section>`;}
+  export const sidebar=Vue.shallowReactive({courses:[],selected:'',reviewActive:false});
+
+  function renderNav(){
+    document.body.classList.toggle('subject-selected',!!workspace.selectedSubject);
+    document.body.classList.toggle('overview-mode',!workspace.selectedSubject);
+    const course=workspace.selectedSubject?subject(workspace.selectedSubject):null;
+    $('page-title').textContent=course?course.name+'错题':'';
+    $('page-title-icon').innerHTML=course?icon(course.icon):'';
+    const {bySubject}=summarizeLibrary();
+    const courses=[
+      {id:'',name:'题库总览',icon:iconPaths.book,count:workspace.state.questions.length},
+      ...subjects.map(course=>({
+        id:course.id,name:course.name,icon:iconPaths[course.icon]||iconPaths.book,
+        count:bySubject.get(course.id)||0
+      }))
+    ];
+    Object.assign(sidebar,{courses,selected:workspace.selectedSubject,reviewActive:router.currentRoute.value.name==='review'});
+  }
+
+  function dailyUploadData(byDay,localDay){
+    const days=Array.from({length:30},(_,index)=>{
+      const date=new Date(localDay+'T12:00:00');
+      date.setDate(date.getDate()-(29-index));
+      const key=localDate(date);
+      return {key,count:byDay.get(key)||0,tick:[0,9,19,29].includes(index)?key.slice(5):''};
+    });
+    const max=Math.max(1,...days.map(day=>day.count));
+    const total=days.reduce((sum,day)=>sum+day.count,0);
+    return {days,max,total,label:days.map(day=>day.key+'：'+day.count+' 道').join('；')};
+  }
   // Two different situations, two different messages: a subject that holds no
   // questions at all needs an entry point, not advice about filters.
   function hasActiveFilter(){
-    return !!(query||topicFilters.size||kindFilter||statusFilter||dateFrom||dateTo);
+    return !!(workspace.query||workspace.topicFilters.size||workspace.kindFilter||workspace.statusFilter||workspace.dateFrom||workspace.dateTo);
   }
   function emptyStateHTML(){
-    const name=selectedSubject?subject(selectedSubject).name:'这里';
-    if(!state.questions.some(q=>q.subject===selectedSubject)){
+    const name=workspace.selectedSubject?subject(workspace.selectedSubject).name:'这里';
+    if(!workspace.state.questions.some(q=>q.subject===workspace.selectedSubject)){
       return `<div class="empty-state"><div class="empty-icon">${icon('book')}</div><h3>${esc(name)}还没有错题</h3><p>录入第一道题后，可以在这里勾选并打印。</p><button type="button" class="primary empty-cta" data-action="add">${icon('plus')}录入第一道${esc(name)}错题</button></div>`;
     }
     if(hasActiveFilter()){
-      return `<div class="empty-state"><div class="empty-icon">${icon('search')}</div><h3>没有符合筛选条件的题目</h3><p>${esc(name)}共有 ${state.questions.filter(q=>q.subject===selectedSubject).length} 道题，换个条件或清空筛选再看看。</p><button type="button" class="secondary empty-cta" data-action="reset-filter">${icon('rotate')}重置筛选</button></div>`;
+      return `<div class="empty-state"><div class="empty-icon">${icon('search')}</div><h3>没有符合筛选条件的题目</h3><p>${esc(name)}共有 ${workspace.state.questions.filter(q=>q.subject===workspace.selectedSubject).length} 道题，换个条件或清空筛选再看看。</p><button type="button" class="secondary empty-cta" data-action="reset-filter">${icon('rotate')}重置筛选</button></div>`;
     }
     return `<div class="empty-state"><div class="empty-icon">${icon('book')}</div><h3>还没有错题</h3><p>录入第一道题后，可以在这里勾选并打印。</p><button type="button" class="primary empty-cta" data-action="add">${icon('plus')}录入错题</button></div>`;
   }
@@ -41,27 +81,26 @@
     const pageNumber=Math.min(page,pageCount);
     return {pageNumber,pageCount,pageItems:items.slice((pageNumber-1)*pageSize,pageNumber*pageSize)};
   }
-  function subjectPieChart(counts){
-    const heading='<div class="chart-heading"><div><h3>按学科统计</h3><p>各学科错题数量与占比</p></div></div>';
+  function subjectPieData(counts){
     const palette=['#4a89d4','#9ec5ed','#7392b7','#c0d9f0','#acc2d8','#627b99'];
-    const rows=subjects.map((subject,index)=>({
-      name:subject.name,count:counts.get(subject.id)||0,color:palette[index]
+    const rows=subjects.map((course,index)=>({
+      name:course.name,count:counts.get(course.id)||0,color:palette[index]
     }));
     const total=rows.reduce((sum,row)=>sum+row.count,0);
-    if(!total)return '<section class="category-chart">'+heading+'<p class="chart-empty">录入错题后会显示学科统计</p></section>';
-    let end=0;
     const point=angle=>[50+50*Math.sin(angle),50-50*Math.cos(angle)].join(' ');
-    const slices=rows.filter(row=>row.count>0).map(row=>{
+    let end=0;
+    const slices=[];
+    for(const row of rows){
+      row.percent=total?(100*row.count/total).toFixed(1)+'%':'0.0%';
+      if(!row.count)continue;
+      const hint=row.name+' · '+row.count+' 道 · '+row.percent;
       const start=end;
       end+=row.count;
-      const label=esc(row.name+' · '+row.count+' 道 · '+(100*row.count/total).toFixed(1)+'%');
-      const hint=`data-chart-hint="${label}"`;
-      if(row.count===total)return `<circle cx="50" cy="50" r="50" fill="${row.color}" ${hint}/>`;
-      const path=`M 50 50 L ${point(2*Math.PI*start/total)} A 50 50 0 ${row.count>total/2?1:0} 1 ${point(2*Math.PI*end/total)} Z`;
-      return `<path d="${path}" fill="${row.color}" ${hint}/>`;
-    }).join('');
-    const legend=rows.map(row=>`<li><i aria-hidden="true" style="background:${row.color}"></i><span>${esc(row.name)}</span><b>${row.count} 道</b><span class="subject-pie-percent">${(100*row.count/total).toFixed(1)}%</span></li>`).join('');
-    return `<section class="category-chart">${heading}<div class="subject-pie-plot" data-overview-plot><svg class="subject-pie" viewBox="0 0 100 100" aria-hidden="true">${slices}</svg><span class="overview-chart-tooltip" aria-hidden="true" hidden></span></div><ul class="subject-pie-legend">${legend}</ul></section>`;
+      const path=row.count===total?null:
+        `M 50 50 L ${point(2*Math.PI*start/total)} A 50 50 0 ${row.count>total/2?1:0} 1 ${point(2*Math.PI*end/total)} Z`;
+      slices.push({...row,hint,path});
+    }
+    return {rows,total,slices};
   }
   function updateOverviewChartTooltip(event){
     const target=event.type==='pointermove'?event.target.closest('[data-chart-hint]'):null;
@@ -84,12 +123,12 @@
       tooltip.style.top=(top-bounds.top-plot.clientTop)+'px';
     }
   }
-  $('overview').addEventListener('pointermove',updateOverviewChartTooltip);
-  $('overview').addEventListener('pointerleave',updateOverviewChartTooltip);
-  let overviewVisible=false, reviewStatsRequest;
+
+  const overviewView=Vue.shallowReactive({visible:false});
+  let reviewStatsRequest;
 
   async function refreshOverviewReview(){
-    if(!overviewVisible||document.hidden||reviewStatsRequest)return;
+    if(!overviewView.visible||document.hidden||reviewStatsRequest)return;
     const request=new AbortController();
     reviewStatsRequest=request;
     const timeout=setTimeout(()=>request.abort(),10000);
@@ -113,58 +152,22 @@
     refreshOverviewReview();
   }
 
-  document.addEventListener('visibilitychange',refreshOverviewReview);
-  window.addEventListener('pageshow',event=>{
-    if(event.persisted)refreshOverviewReview();
-  });
+  export function pauseOverview(){overviewView.visible=false;}
+
   function renderOverview(){
-    const overview=$('overview');
-    const entering=!overviewVisible&&!selectedSubject;
-    overviewVisible=!selectedSubject;
-    overview.hidden=!overviewVisible;
-    if(!overviewVisible)return;
-    mountOverviewDashboard(overview);
+    const entering=!overviewView.visible&&!workspace.selectedSubject;
+    overviewView.visible=!workspace.selectedSubject;
+    if(!overviewView.visible)return;
     overviewDashboard.library=summarizeLibrary();
     overviewDashboard.day=localDate(new Date());
     if(entering)refreshOverviewReview();
   }
   let stopListEndScroll=()=>{};
-  function renderQuestionPage(pageItems){
-    stopListEndScroll();
-    const list=$('question-list');
-    if(!selectedSubject){renderCollection(null,list);return;}
-    syncCollectionSelection();
-    renderCollection(pageItems.length
-      ?collectionNode(Vue.Fragment,pageItems.map(question=>collectionNode(QuestionCard,{
-        key:question.id+'|'+question.updatedAt,question
-      })))
-      :collectionNode('div',{class:'collection-empty',innerHTML:emptyStateHTML()}),list);
-  }
   function paginationPages(pageCount,page){
     if(pageCount<=7)return Array.from({length:pageCount},(_,i)=>i+1);
     if(page<=4)return [1,2,3,4,5,null,pageCount];
     if(page>=pageCount-3)return [1,null,pageCount-4,pageCount-3,pageCount-2,pageCount-1,pageCount];
     return [1,null,page-1,page,page+1,null,pageCount];
-  }
-  function renderQuestionPagination(pageCount,itemCount){
-    const pagination=$('question-pagination');
-    if(!selectedSubject||!itemCount){renderCollection(null,pagination);return;}
-    const h=collectionNode;
-    const pages=paginationPages(pageCount,currentPage).map((page,index)=>page===null
-      ?h('span',{class:'pagination-gap','aria-hidden':'true',key:'gap-'+index},'…')
-      :h('button',{type:'button','data-page':page,'aria-label':`第 ${page} 页`,
-        'aria-current':page===currentPage?'page':null,key:page},page));
-    const arrow=(page,label,iconName,disabled)=>h('button',{
-      type:'button','data-page':page,'aria-label':label,title:label,disabled,innerHTML:icon(iconName),key:iconName
-    });
-    renderCollection(h(Vue.Fragment,[
-      h('div',{class:'pagination-pages'},[
-        arrow(currentPage-1,'上一页','chevron-left',currentPage===1),
-        ...pages,
-        arrow(currentPage+1,'下一页','chevron-right',currentPage===pageCount)
-      ]),
-      h('span',`共 ${itemCount} 道`)
-    ]),pagination);
   }
 
   // 卡片内展开的解析内容：解析 + 方程式 + 备注
@@ -185,40 +188,54 @@
   }
   // 页码写入地址栏，刷新或分享链接后可恢复
   function syncPageInURL(){
-    if(!selectedSubject)return;
-    const url=new URL(location.href);
-    if(currentPage>1)url.searchParams.set('page',String(currentPage));
-    else url.searchParams.delete('page');
-    const next=url.pathname+(url.search?url.search:'');
-    if(next!==location.pathname+location.search)history.replaceState(history.state,'',next);
+    if(!workspace.selectedSubject)return;
+    const route=router.currentRoute.value;
+    const page=workspace.currentPage>1?String(workspace.currentPage):undefined;
+    if(route.name==='collection' && route.query.page!==page){
+      void router.replace({query:{...route.query,page}});
+    }
   }
   function readPageFromURL(){
-    const value=Number(new URL(location.href).searchParams.get('page'));
+    const value=Number(router.currentRoute.value.query.page);
     return Number.isFinite(value)&&value>0?Math.floor(value):1;
   }
-  let currentFilteredItems=[];
+  const collectionView=Vue.shallowReactive({items:[],pageItems:[],pageCount:1,pages:[],emptyState:''});
   function renderList(items=filtered(),refreshPreview=true){
-    currentFilteredItems=items;
+    stopListEndScroll();
     renderFilterSummary();
-    const {pageNumber,pageCount,pageItems}=paginateQuestions(items,currentPage);
-    currentPage=pageNumber;
-    const heading={question:'错题',note:'笔记'}[kindFilter]||'全部题目';
-    $('collection-title').textContent=selectedSubject?heading:'题库概况 · '+state.questions.length+' 条记录';
-    $('collection-count').textContent=selectedSubject?items.length+' 道':'';
+    const {pageNumber,pageCount,pageItems}=paginateQuestions(items,workspace.currentPage);
+    // A direct link can target page 2 before the first library response arrives.
+    if(workspace.ready)workspace.currentPage=pageNumber;
+    Object.assign(collectionView,{items,pageItems,pageCount,pages:paginationPages(pageCount,pageNumber),
+      emptyState:workspace.selectedSubject&&!pageItems.length?emptyStateHTML():''});
     renderOverview();
-    renderQuestionPage(pageItems);
-    renderQuestionPagination(pageCount,items.length);
+    syncCollectionSelection();
     renderSelection(items);
     if(refreshPreview)schedulePreview();
   }
-  $('question-pagination').onclick=event=>{
+
+  export function bindQuestionList(){
+    $('overview').addEventListener('pointermove',updateOverviewChartTooltip);
+    $('overview').addEventListener('pointerleave',updateOverviewChartTooltip);
+    document.addEventListener('visibilitychange',refreshOverviewReview);
+    window.addEventListener('pageshow',event=>{
+    if(event.persisted)refreshOverviewReview();
+  });
+    $('question-pagination').onclick=event=>{
     const button=event.target.closest('[data-page]');
     if(!button||button.disabled)return;
     const page=Number(button.dataset.page);
-    if(page===currentPage)return;
-    currentPage=page;
-    renderList(currentFilteredItems,false);
+    if(page===workspace.currentPage)return;
+    workspace.currentPage=page;
+    renderList(collectionView.items,false);
     syncPageInURL();
-    if(event.detail===0)event.currentTarget.querySelector('[aria-current="page"]')?.focus({preventScroll:true});
-    stopListEndScroll=scrollToQuestionListEnd();
+    if(event.detail===0){
+      const pagination=event.currentTarget;
+      Vue.nextTick(()=>pagination.querySelector('[aria-current="page"]')?.focus({preventScroll:true}));
+    }
+    Vue.nextTick(()=>{stopListEndScroll=scrollToQuestionListEnd();});
   };
+  }
+
+export { collectionView, overviewView, readPageFromURL, renderList, renderNav, revealCardSolution, reviewStatsChanged, syncPageInURL };
+export { dailyUploadData, subjectPieData };

@@ -1,4 +1,7 @@
 // 记忆列表滚动位置：刷新、从编辑页返回时都能回到原处。
+import { $, workspace } from "./00-core.js";
+import { mobileLayout } from "./76-mobile.js";
+
 const SCROLL_KEY = 'zhixu-scroll';
 function scrollStorage() {
   try { return JSON.parse(sessionStorage.getItem(SCROLL_KEY) || '{}'); } catch { return {}; }
@@ -26,20 +29,20 @@ function scrollToQuestionListEnd() {
   return stop;
 }
 function saveScrollPosition(force = false) {
-  if ((scrollPaused && !force) || !selectedSubject) return;
+  if ((scrollPaused && !force) || !workspace.selectedSubject) return;
   const target = listScrollTarget();
   if (!target) return;
   const all = scrollStorage();
-  all[selectedSubject] = { top: Math.round(target===window?window.scrollY:target.scrollTop), at: Date.now() };
+  all[workspace.selectedSubject] = { top: Math.round(target===window?window.scrollY:target.scrollTop), at: Date.now() };
   try { sessionStorage.setItem(SCROLL_KEY, JSON.stringify(all)); } catch {}
 }
 function restoreScrollPosition(instant = true) {
-  if (!selectedSubject) return;
-  const subjectId = selectedSubject;
+  if (!workspace.selectedSubject) return;
+  const subjectId = workspace.selectedSubject;
   const top = scrollStorage()[subjectId]?.top ?? 0;
   // 数据尚未渲染完时容器不可滚动，稍等一帧让高度就绪
   const apply = () => {
-    if(selectedSubject!==subjectId||editing)return;
+    if(workspace.selectedSubject!==subjectId||workspace.editing)return;
     listScrollTarget()?.scrollTo({top,behavior:instant?'instant':'smooth'});
   };
   requestAnimationFrame(() => requestAnimationFrame(apply));
@@ -68,3 +71,5 @@ function pauseScrollTracking() {
 function resumeScrollTracking() {
   scrollPaused = false;
 }
+
+export { pauseScrollTracking, restoreScrollPosition, resumeScrollTracking, scrollToQuestionListEnd, watchScrollPosition };
