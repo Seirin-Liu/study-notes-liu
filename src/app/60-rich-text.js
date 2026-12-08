@@ -133,14 +133,14 @@ import { editorImages } from "./50-editor.js";
     toast(changed?(removing?'已取消':'已应用')+name:('选中文字没有'+name+'格式'));
   }
 
-  export function bindRichText(){
+  export function bindRichText(signal){
     for(const button of document.querySelectorAll('[data-wrap]')){
-    button.addEventListener('mousedown',e=>e.preventDefault());
+    button.addEventListener('mousedown',e=>e.preventDefault(),{signal});
     button.onclick=()=>applyMark(button.dataset.wrap,button.closest('[data-tool-field]')?.dataset.toolField);
   }
-    document.addEventListener('focusin',e=>{if(e.target.id&&e.target.id.startsWith('f-'))lastField=e.target;});
+    document.addEventListener('focusin',e=>{if(e.target.id&&e.target.id.startsWith('f-'))lastField=e.target;},{signal});
     for(const button of document.querySelectorAll('[data-text-color]')){
-    button.addEventListener('mousedown',e=>e.preventDefault());
+    button.addEventListener('mousedown',e=>e.preventDefault(),{signal});
     button.onclick=()=>{
       const field=button.closest('[data-tool-field]').dataset.toolField;
       if(!editorImages.colorSelection(field,button.dataset.textColor))toast('请选择文字或完整公式后再设置颜色');

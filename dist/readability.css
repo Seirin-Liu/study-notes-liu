@@ -625,7 +625,8 @@ body.overview-mode .right-rail>.heading-tools{display:none!important}
 @media(min-width:641px){
   body.editing-mode #question-form{display:flex;flex-direction:column}
   body.editing-mode #question-form>.form-message{order:1}
-  body.editing-mode #question-form>.form-footer{order:2;margin-top:0}
+  body.editing-mode #question-form>.editor-conflict{order:2}
+  body.editing-mode #question-form>.form-footer{order:3;margin-top:0}
 }
 
 /* 提示条：跟随当前布局居中，避免压住底部操作栏或偏到屏幕外 */
@@ -927,3 +928,23 @@ dialog::backdrop{background:rgba(31,35,40,.45)}
   align-items: start;
 }
 .question-options > div > div, .print-choice { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.editor-panel .form-message:empty { display: none; }
+.editor-conflict {
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid #d8dfe7;
+  border-radius: 8px;
+}
+.editor-conflict h3 { margin: 0; }
+.editor-conflict details { margin: 10px 0; overflow-wrap: anywhere; }
+.editor-conflict dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+.editor-conflict dl > div { min-width: 0; padding: 8px; background: #f3f5f8; border-radius: 6px; }
+.editor-conflict dt { font-weight: 600; }
+.editor-conflict dd { margin: 6px 0 0; white-space: pre-wrap; max-height: 12rem; overflow: auto; }
+.question-image-missing { color: #9d382c; overflow-wrap: anywhere; }

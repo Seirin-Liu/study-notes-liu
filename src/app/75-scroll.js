@@ -47,7 +47,7 @@ function restoreScrollPosition(instant = true) {
   };
   requestAnimationFrame(() => requestAnimationFrame(apply));
 }
-function watchScrollPosition() {
+function watchScrollPosition(signal) {
   const workspace = document.querySelector('.workspace');
   if (!workspace) return;
   let timer = null;
@@ -56,11 +56,12 @@ function watchScrollPosition() {
     clearTimeout(timer);
     timer = setTimeout(saveScrollPosition, 120);
   };
-  workspace?.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('scroll', onScroll, { passive: true });
+  workspace.addEventListener('scroll', onScroll, { signal, passive: true });
+  window.addEventListener('scroll', onScroll, {signal, passive: true });
   // 离开页面前再存一次，避免防抖未触发
-  window.addEventListener('beforeunload', () => saveScrollPosition());
-  window.addEventListener('pagehide', () => saveScrollPosition());
+  window.addEventListener('beforeunload', () => saveScrollPosition(),{signal});
+  window.addEventListener('pagehide', () => saveScrollPosition(),{signal});
+  signal.addEventListener('abort',()=>clearTimeout(timer),{once:true});
 }
 
 // 进入编辑页时保存并暂停记录，返回后恢复

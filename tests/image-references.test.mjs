@@ -128,3 +128,39 @@ test('print splits prefer a new subquestion or paragraph over a single line brea
  assert.equal(templates.preferredPartEnd(breaks,paragraph,lastLine),lastLine);
  assert.equal(templates.preferredPartEnd(breaks,lastLine,prose.length),undefined);
 });
+
+
+test('B5 can use a later line break when a paragraph break leaves too much space',()=>{
+ const prose='前一段\n\n后一段第一行\n后一段第二行\n后一段第三行';
+ const breaks=templates.partBreaks([...prose].map(char=>({char})),true);
+ const paragraph=prose.indexOf('后一段第一行');
+ const limit=prose.indexOf('后一段第三行');
+ assert.equal(templates.preferredPartEnd(breaks,0,limit),paragraph);
+ assert.equal(templates.preferredPartEnd(breaks,0,limit,point=>{
+  assert.equal(point,paragraph);
+  return false;
+ }),limit);
+});
+
+test('B5 keeps standalone headings with the following line',()=>{
+ const tokens=[];
+ for(const [text,bold] of [
+  ['上一段内容\n\n',false],
+  ['八、焦点三角形',true],
+  ['\n\n',false],
+  ['08　面积法',true],
+  ['\n',false],
+  ['条件',true],
+  ['　取直角三角形\n下面是推导',false]
+ ]){
+  const chain=bold?[{tagName:'STRONG'}]:[];
+  tokens.push(...[...text].map(char=>({char,chain})));
+ }
+ const prose=tokens.map(token=>token.char).join('');
+ const breaks=templates.partBreaks(tokens,true);
+ const beforeHeading=prose.indexOf('八、');
+ const beforeCondition=prose.indexOf('条件');
+ const afterCondition=prose.indexOf('下面是推导');
+ assert.equal(templates.preferredPartEnd(breaks,0,beforeCondition,()=>false),beforeHeading);
+ assert.equal(templates.preferredPartEnd(breaks,0,afterCondition,()=>false),afterCondition);
+});

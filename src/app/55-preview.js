@@ -16,8 +16,8 @@ import * as Vue from "vue";
     printView.canOptimize=!workspace.editing&&items.length>1;
     printView.optimize=optimize;
     const title=workspace.editing?subject($('f-subject').value).name+'错题专题集':titleFor();
-    const key=JSON.stringify([title,workspace.state.settings,optimize,items.map(({id,subject,topic,question,answer,answerType,options,explanation,notes,equation,images})=>[
-      id,subject,topic,question,answer,answerType,options,explanation,notes,equation,images
+    const key=JSON.stringify([title,workspace.state.settings,optimize,items.map(({id,subject,topic,question,answer,answerType,options,explanation,notes,equation,images,assetVersions})=>[
+      id,subject,topic,question,answer,answerType,options,explanation,notes,equation,images,assetVersions
     ])]);
     if(!force&&previewJob?.key===key){
       if(showLastPage){
@@ -41,6 +41,7 @@ import * as Vue from "vue";
       previewJob=null;
       $('preview-meta').textContent='预览失败：'+error.message;
       $('print-btn').disabled=true;
+      Printer.clear();
     });
     return job.promise;
   }
@@ -97,7 +98,8 @@ import * as Vue from "vue";
 
   export const formatPrintTime=date=>printHistoryTime.format(new Date(date));
   export { restorePrintRecord };
-  export function bindPrinting(){
+  export function bindPrinting(signal){
+    signal.addEventListener('abort',()=>{printHistoryRequest?.abort();Printer.cancel();previewJob=null;},{once:true});
     optimizeButton=$('optimize-print-order');
     printButton=$('print-btn');
     printHistoryDialog=$('print-history-dialog');
@@ -108,7 +110,7 @@ import * as Vue from "vue";
   };
     $('prev-page').onclick=()=>Printer.previous();
     $('next-page').onclick=()=>Printer.next();
-    window.addEventListener('resize',Printer.scale);
+    window.addEventListener('resize',Printer.scale,{signal});
     printButton.onclick=()=>{
     if(printRequest)return;
     printRequest=printSelection()
@@ -140,7 +142,7 @@ import * as Vue from "vue";
     $('print-history-close').onclick=()=>printHistoryDialog.close();
     printHistoryDialog.addEventListener('close',()=>{
     if(!printHistoryDialog.open)printHistoryRequest?.abort();
-  });
+  },{signal});
     const previewCanvas=$('preview-canvas');
     const previewDialog=$('pdf-preview-dialog');
     const previewDialogBody=$('pdf-preview-dialog-body');
@@ -183,23 +185,23 @@ import * as Vue from "vue";
       refreshEnlargedPage();
     }
 
-    previousEnlargedPage.addEventListener('click', () => Printer.previous());
-    nextEnlargedPage.addEventListener('click', () => Printer.next());
-    previewCanvas.addEventListener('printpreviewpagechange', refreshEnlargedPage);
+    previousEnlargedPage.addEventListener('click', () => Printer.previous(),{signal});
+    nextEnlargedPage.addEventListener('click', () => Printer.next(),{signal});
+    previewCanvas.addEventListener('printpreviewpagechange', refreshEnlargedPage,{signal});
 
     previewCanvas.addEventListener('click', event => {
       if (event.target.closest('.paper-page') && !event.target.closest('[data-image]')) {
         enlargeCurrentPage();
       }
-    });
-    closePreviewButton.addEventListener('click', () => previewDialog.close());
+    },{signal});
+    closePreviewButton.addEventListener('click', () => previewDialog.close(),{signal});
     previewDialog.addEventListener('click', event => {
       if (event.target === previewDialog) previewDialog.close();
-    });
+    },{signal});
     previewDialog.addEventListener('close', () => {
       if (!previewDialog.open) previewDialogBody.replaceChildren();
-    });
-    window.addEventListener('resize', fitEnlargedPage);
+    },{signal});
+    window.addEventListener('resize', fitEnlargedPage,{signal});
   }
   }
 

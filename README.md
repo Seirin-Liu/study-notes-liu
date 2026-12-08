@@ -44,7 +44,17 @@ node scripts/validate.mjs
 
 ## 本地数据和备份
 
-题库实际写入 `data/subjects/<学科>.json`。专题字典是 `data/topics.json`，题图在 `data/assets/`，打印设置在 `data/settings.json`，打印记录在 `data/print-history/`，复习记录在 `data/review-history/`。内容修改前的历史快照在 `data/history/`，只改打印设置时不生成题库快照。迁移或备份请复制整个 `data/` 目录。代码提交只包含应用及文档，个人题库、题图和历史留在本机。
+个人题库在 Git 仓库之外。服务和录题脚本优先使用 `ZHIXU_DATA_DIR` 指定的路径，启动时会打印实际目录。默认位置是 macOS 的 `~/Library/Application Support/StudyNotes/data`、Windows 的 `%LOCALAPPDATA%/StudyNotes/data`、Linux 的 `$XDG_DATA_HOME/StudyNotes/data`（未设置则用 `~/.local/share/StudyNotes/data`）。已存在的旧版仓库内题库可继续读取，请先备份再迁移。
+
+题库目录包含 `subjects/`、`assets/`、`settings.json`、`print-history/`、`review-history/` 和 `history/`。新目录从 `examples/demo-library.json` 初始化。共享专题字典在仓库的 `data/topics.json`。暂停服务和录题后，可以用以下命令备份、检查或恢复到新目录。
+
+```sh
+node scripts/library-backup.mjs backup "<新备份目录>"
+node scripts/library-backup.mjs check "<备份目录>"
+node scripts/library-backup.mjs restore "<备份目录>" "<新题库目录>"
+```
+
+把 `ZHIXU_DATA_DIR` 指向恢复目录即可打开。程序打包只包含代码、静态资源和示例题。
 
 英语词表可交给 Codex 增量整理。它从未标记题目的题干和选项挑选较难单词，与现有词表去重。成功写入词表后，把已检查的题标为 `vocabularyProcessed: true`，供下次跳过。
 
@@ -64,8 +74,7 @@ node scripts/validate.mjs
 
 ```sh
 npm run build
-node --test tests/*.test.cjs tests/*.test.mjs
-node tests/chemistry.cjs
+npm test
 node scripts/validate.mjs
 ```
 

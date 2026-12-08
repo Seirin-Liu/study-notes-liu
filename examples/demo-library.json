@@ -4,7 +4,7 @@
     {
       "id": "demo-chem-sulfur",
       "subject": "chemistry",
-      "topic": "离子反应方程式",
+      "topic": "chem-ionic-reactions",
       "question": "向硫代硫酸钠溶液中加入稀硫酸，观察到什么现象？写出反应的离子方程式。",
       "answer": "溶液变浑浊，有淡黄色沉淀生成，并产生有刺激性气味的气体。",
       "explanation": "硫代硫酸根在酸性条件下反应，生成单质硫和二氧化硫。产物分别为 \\(\\ce{S}\\) 和 \\(\\ce{SO2}\\)。",
@@ -20,7 +20,7 @@
     {
       "id": "demo-chem-lab",
       "subject": "chemistry",
-      "topic": "实验题",
+      "topic": "chem-experiments",
       "question": "配制一定物质的量浓度的 \\(\\ce{NaCl}\\) 溶液，容量瓶洗净后残留少量蒸馏水，是否要烘干或用待装液润洗？",
       "answer": "不需要烘干，也不能用待装液润洗。",
       "explanation": "残留蒸馏水不改变溶质的物质的量；定容决定最终体积。用待装液润洗会额外引入溶质，导致所配浓度偏大。",
@@ -36,7 +36,7 @@
     {
       "id": "demo-chem-ammonia",
       "subject": "chemistry",
-      "topic": "氮与氨",
+      "topic": "chem-elements-compounds",
       "question": "氨气可用什么干燥剂？能否使用浓硫酸？",
       "answer": "可用碱石灰；不能使用浓硫酸。",
       "explanation": "碱石灰可吸收水蒸气，而不与氨气反应。浓硫酸能与 \\(\\ce{NH3}\\) 反应；下式对应氨气足量时。",
@@ -52,7 +52,7 @@
     {
       "id": "demo-biology-cell",
       "subject": "biology",
-      "topic": "细胞的结构与功能",
+      "topic": "bio-cell-structure-transport",
       "question": "原核细胞与真核细胞的根本区别是什么？原核细胞是否有核糖体？",
       "answer": "有无以核膜为界限的细胞核；原核细胞有核糖体。",
       "explanation": "原核细胞没有核膜包被的细胞核，DNA 主要分布在拟核区。核糖体是两类细胞共有的细胞器。",
@@ -68,7 +68,7 @@
     {
       "id": "demo-math-sequence",
       "subject": "math",
-      "topic": "数列",
+      "topic": "math-sequences",
       "question": "已知等比数列 \\(\\{a_n\\}\\) 中 \\(a_1=2\\)，公比 \\(q=3\\)，求通项公式及前 \\(n\\) 项和。",
       "answer": "\\(a_n=2\\cdot 3^{n-1}\\)，\\(S_n=3^n-1\\)。",
       "explanation": "由 \\(a_n=a_1q^{n-1}\\) 得通项。由前项和公式：\\[S_n=\\frac{a_1(1-q^n)}{1-q}=\\frac{2(1-3^n)}{1-3}=3^n-1\\]",
@@ -84,7 +84,7 @@
     {
       "id": "demo-physics-energy",
       "subject": "physics",
-      "topic": "动能与机械能",
+      "topic": "phys-mechanical-energy",
       "question": "质量为 \\(m\\) 的物体，速度从 \\(v_1\\) 变为 \\(v_2\\)，求合外力做的总功。",
       "answer": "\\[W_{\\text{合}}=\\Delta E_k=\\frac12 mv_2^2-\\frac12 mv_1^2\\]",
       "explanation": "根据动能定理，合外力做的总功等于动能的变化量。动能为 \\(E_k=\\frac12 mv^2\\)。",
@@ -99,7 +99,7 @@
     }
   ],
   "settings": {
-    "paper": "A4",
+    "paper": "B5",
     "columns": 2,
     "compact": true,
     "answers": true

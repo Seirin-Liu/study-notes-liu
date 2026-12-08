@@ -41,7 +41,7 @@ import { editorImages } from "./50-editor.js";
     context.putImageData(bitmap,0,0);
   }
 
-  function initImageProcessing(){
+  function initImageProcessing(signal){
     const prefix='image-process-';
     const element=name=>$(prefix+name);
     const dialog=element('dialog');
@@ -178,17 +178,18 @@ import { editorImages } from "./50-editor.js";
     $('editor-image-list').addEventListener('click',event=>{
       const button=event.target.closest('[data-process-image]');
       if(button)open(Number(button.dataset.processImage));
-    });
+    },{signal});
     const close=()=>{if(!applying)dialog.close();};
     element('close').onclick=element('cancel').onclick=close;
-    dialog.addEventListener('cancel',event=>{if(applying)event.preventDefault();});
+    signal.addEventListener('abort',()=>cancelAnimationFrame(frame),{once:true});
+    dialog.addEventListener('cancel',event=>{if(applying)event.preventDefault();},{signal});
     dialog.addEventListener('close',()=>{
       if(dialog.open)return;
       cancelAnimationFrame(frame);
       job=null;
       drag=null;
       canvas.width=canvas.height=1;
-    });
+    },{signal});
     for(const [name,amount] of [['left',-90],['right',90]]){
       element(name).onclick=()=>{
         settings.turn=(settings.turn+amount)%360;
@@ -215,10 +216,10 @@ import { editorImages } from "./50-editor.js";
       if(!job?.ready||showCrop||applying||drag||event.button!==0)return;
       canvas.setPointerCapture(event.pointerId);
       drag={pointer:event.pointerId,start:cropPoint(event)};
-    });
-    canvas.addEventListener('pointermove',moveCrop);
-    canvas.addEventListener('pointerup',event=>{moveCrop(event);if(drag?.pointer===event.pointerId)drag=null;});
-    canvas.addEventListener('lostpointercapture',event=>{if(drag?.pointer===event.pointerId)drag=null;});
+    },{signal});
+    canvas.addEventListener('pointermove',moveCrop,{signal});
+    canvas.addEventListener('pointerup',event=>{moveCrop(event);if(drag?.pointer===event.pointerId)drag=null;},{signal});
+    canvas.addEventListener('lostpointercapture',event=>{if(drag?.pointer===event.pointerId)drag=null;},{signal});
   }
 
 export { initImageProcessing };

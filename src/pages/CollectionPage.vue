@@ -1,11 +1,14 @@
 <script setup>
 import { computed } from 'vue';
-import { icon, workspace } from '../app/00-core.js';
+import { defaultKindFilter, icon, workspace } from '../app/00-core.js';
+import { filterView } from '../app/40-selection.js';
 import { collectionView, overviewView } from '../app/20-render.js';
 import OverviewDashboard from '../app/OverviewDashboard.vue';
 import QuestionCard from '../app/QuestionCard.vue';
 import QuestionPagination from '../app/QuestionPagination.vue';
 
+const filterCount=computed(()=>workspace.topicFilters.size+Number(workspace.kindFilter!==defaultKindFilter)
+  +Number(!!workspace.statusFilter)+Number(workspace.datePreset!=='all'));
 const heading = computed(() => workspace.selectedSubject
   ? {question:'错题',note:'笔记'}[workspace.kindFilter] || '全部题目'
   : '题库概况 · ' + workspace.state.questions.length + ' 条记录');
@@ -20,8 +23,9 @@ const heading = computed(() => workspace.selectedSubject
         <h2 id="collection-title">{{ heading }}</h2><span id="collection-count">{{ workspace.selectedSubject ? collectionView.items.length + ' 道' : '' }}</span>
       </div>
       <button id="collection-filter-open" type="button" class="dropdown-control" aria-haspopup="dialog"
-        aria-controls="collection-filter-dialog" aria-expanded="false" hidden>
-        <i data-icon="filter"></i>筛选<span id="collection-filter-count" aria-hidden="true" hidden></span><span
+        aria-controls="collection-filter-dialog" :aria-expanded="filterView.open" :hidden="!workspace.selectedSubject"
+        :aria-label="filterCount ? `筛选，已选 ${filterCount} 项` : '筛选'">
+        <i data-icon="filter"></i>筛选<span id="collection-filter-count" aria-hidden="true" :hidden="!filterCount">{{ filterCount }}</span><span
           class="dropdown-chevron" aria-hidden="true"></span>
       </button>
     </div>
@@ -35,7 +39,7 @@ const heading = computed(() => workspace.selectedSubject
     <div id="overview" class="overview" :hidden="!overviewView.visible"><OverviewDashboard v-if="overviewView.visible" /></div>
     <div id="question-list" class="question-list">
       <template v-if="workspace.selectedSubject">
-        <QuestionCard v-for="question in collectionView.pageItems" :key="question.id + '|' + question.updatedAt" :question="question" />
+        <QuestionCard v-for="question in collectionView.pageItems" :key="question.id + '|' + (question.editVersion || question.updatedAt) + '|' + JSON.stringify(question.assetVersions)" :question="question" />
         <div v-if="!collectionView.pageItems.length" class="collection-empty" v-html="collectionView.emptyState"></div>
       </template>
     </div>

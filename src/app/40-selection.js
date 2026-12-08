@@ -1,7 +1,8 @@
 // 状态/日期/类别筛选，以及逐题勾选与批量标记已掌握。
 import { nextTick, shallowReactive } from 'vue';
 import { router } from "../router.js";
-import { $, commitMastery, compareByUploadTime, defaultKindFilter, filtered, icon, localDate, renderSelection, subject, toast, workspace } from "./00-core.js";
+import { commitMastery } from "./library-sync.js";
+import { $, compareByUploadTime, defaultKindFilter, filtered, icon, localDate, renderSelection, subject, toast, workspace } from "./00-core.js";
 import { closeDropdown } from "./15-dropdowns.js";
 import { collectionView, renderList, renderNav, revealCardSolution, syncPageInURL } from "./20-render.js";
 import { syncCollectionSelection } from "./21-collection-vue.js";
@@ -32,7 +33,7 @@ import { mobileLayout } from "./76-mobile.js";
     if(workspace.selectedSubject!==s)workspace.selectedIds.clear();
     workspace.selectedSubject=s;
     workspace.currentPage=page;
-    workspace.topicFilters.clear();
+    workspace.topicFilters=new Set();
     renderAll();
     restoreScrollPosition();
   }
@@ -46,16 +47,7 @@ import { mobileLayout } from "./76-mobile.js";
 
   let filterTrigger;
   let filterDialog;
-  let filterForm;
-
-  function renderFilterSummary(){
-    const count=workspace.topicFilters.size+Number(workspace.kindFilter!==defaultKindFilter)+Number(!!workspace.statusFilter)+Number(workspace.datePreset!=='all');
-    const badge=$('collection-filter-count');
-    filterTrigger.hidden=!workspace.selectedSubject;
-    badge.hidden=!count;
-    badge.textContent=count;
-    filterTrigger.setAttribute('aria-label',count?`筛选，已选 ${count} 项`:'筛选');
-  }
+  export const filterView=shallowReactive({open:false});
 
   function positionFilterDialog(){
     if(!filterDialog.open||mobileLayout.matches)return;
@@ -67,9 +59,14 @@ import { mobileLayout } from "./76-mobile.js";
     filterDialog.style.setProperty('--filter-left',left+'px');
   }
 
-  function showCustomDates(){
-    $('custom-dates').hidden=filterForm.elements.period.value!=='custom';
-    positionFilterDialog();
+  export { positionFilterDialog };
+  export function applyCollectionFilter({kind,mastery,period,from,to,topics}){
+    workspace.kindFilter=kind;
+    workspace.statusFilter=mastery;
+    workspace.topicFilters=new Set(topics);
+    setDateFilter(period,from,to);
+    filterDialog.close();
+    refreshFilteredList();
   }
 
   function refreshFilteredList(){
@@ -202,65 +199,40 @@ import { mobileLayout } from "./76-mobile.js";
     workspace.query=$('search-input').value='';
     workspace.kindFilter=defaultKindFilter;
     workspace.statusFilter='';
-    workspace.topicFilters.clear();
+    workspace.topicFilters=new Set();
     setDateFilter('all');
     refreshFilteredList();
   }
 
-  export function bindSelection(){
+  export function bindSelection(signal){
     filterTrigger=$('collection-filter-open');
     filterDialog=$('collection-filter-dialog');
-    filterForm=$('collection-filter-form');
+    filterView.open=false;
     uploadDateDialog=$('upload-date-dialog');
     uploadCalendarDays=$('upload-calendar-days');
     listAnswerToggle=$('list-answer-toggle');
-    document.addEventListener('click',async e=>{const s=e.target.closest('[data-subject]');if(s)selectSubject(s.dataset.subject);const a=e.target.closest('[data-action]');if(!a)return;const q=workspace.state.questions.find(q=>q.id===a.dataset.id);if(a.dataset.action==='add')openEditor();if(a.dataset.action==='toggle-solution'){const card=a.closest('.question-card');const panel=card?.querySelector('.card-solution');if(panel&&q){const open=panel.hidden;if(open)revealCardSolution(panel,q);panel.hidden=!open;a.setAttribute('aria-expanded',String(open));}return;}if(a.dataset.action==='reset-filter')resetFilters();if(a.dataset.action==='edit'&&q)openEditor(q);if(a.dataset.action==='mastery'&&q){if(await commitMastery([q.id],!q.mastered)){renderAll();toast(q.mastered?'已标记为待复习':'已标记为已掌握');}}if(a.dataset.action==='delete'&&q)confirmDelete(q);});
-    document.addEventListener('click',e=>{const b=e.target.closest('[data-image]');if(!b)return;$('image-large').src=b.dataset.image;$('image-large').alt=b.dataset.alt;$('image-caption').textContent=b.dataset.alt;$('image-dialog').showModal();});
+    document.addEventListener('click',async e=>{const s=e.target.closest('[data-subject]');if(s)selectSubject(s.dataset.subject);const a=e.target.closest('[data-action]');if(!a)return;const q=workspace.state.questions.find(q=>q.id===a.dataset.id);if(a.dataset.action==='add')openEditor();if(a.dataset.action==='toggle-solution'){const card=a.closest('.question-card');const panel=card?.querySelector('.card-solution');if(panel&&q){const open=panel.hidden;if(open)revealCardSolution(panel,q);panel.hidden=!open;a.setAttribute('aria-expanded',String(open));}return;}if(a.dataset.action==='reset-filter')resetFilters();if(a.dataset.action==='edit'&&q)openEditor(q);if(a.dataset.action==='mastery'&&q){if(await commitMastery([q.id],!q.mastered)){renderAll();toast(q.mastered?'已标记为待复习':'已标记为已掌握');}}if(a.dataset.action==='delete'&&q)confirmDelete(q);},{signal});
+    document.addEventListener('click',e=>{const b=e.target.closest('[data-image]');if(!b)return;$('image-large').src=b.dataset.image;$('image-large').alt=b.dataset.alt;$('image-caption').textContent=b.dataset.alt;$('image-dialog').showModal();},{signal});
     $('image-close').onclick=()=>$('image-dialog').close();
     filterTrigger.onclick=()=>{
-    const applied={kind:workspace.kindFilter,mastery:workspace.statusFilter,period:workspace.datePreset};
-    for(const input of filterForm.querySelectorAll('input[type="radio"]')){
-      input.checked=input.value===applied[input.name];
-    }
-    $('date-from').value=workspace.datePreset==='custom'?workspace.dateFrom:'';
-    $('date-to').value=workspace.datePreset==='custom'?workspace.dateTo:'';
-    for(const input of $('topic-options-filter').querySelectorAll('input')){
-      input.checked=workspace.topicFilters.has(input.value);
-    }
-    filterDialog.showModal();
-    filterTrigger.setAttribute('aria-expanded','true');
-    filterForm.querySelector('.collection-filter-content').scrollTop=0;
-    showCustomDates();
-  };
+      filterView.open=true;
+      filterDialog.showModal();
+      nextTick(()=>{
+        if(signal.aborted||!filterDialog.open)return;
+        filterDialog.querySelector('.collection-filter-content').scrollTop=0;
+        positionFilterDialog();
+      });
+    };
     $('collection-filter-close').onclick=()=>filterDialog.close();
     filterDialog.addEventListener('click',event=>{
-    if(event.target===filterDialog)filterDialog.close();
-  });
-    filterDialog.addEventListener('close',()=>{
-    filterTrigger.setAttribute('aria-expanded','false');
-  });
-    window.addEventListener('resize',positionFilterDialog);
-    filterForm.addEventListener('change',event=>{
-    if(event.target.name==='period')showCustomDates();
-  });
-    $('reset-filter').onclick=()=>{
-    filterForm.reset();
-    showCustomDates();
-  };
-    filterForm.addEventListener('submit',event=>{
-    event.preventDefault();
-    const fields=new FormData(filterForm);
-    workspace.kindFilter=fields.get('kind');
-    workspace.statusFilter=fields.get('mastery');
-    workspace.topicFilters=new Set(fields.getAll('topic'));
-    setDateFilter(fields.get('period'),fields.get('date-from'),fields.get('date-to'));
-    filterDialog.close();
-    refreshFilteredList();
-  });
+      if(event.target===filterDialog)filterDialog.close();
+    },{signal});
+    filterDialog.addEventListener('close',()=>{filterView.open=false;},{signal});
+    window.addEventListener('resize',positionFilterDialog,{signal});
     $('search-input').addEventListener('input',event=>{
     workspace.query=event.target.value;
     refreshFilteredList();
-  });
+  },{signal});
     $('select-by-date').onclick=()=>{
     uploadsByDate=groupSubjectUploads();
     selectedUploadDates.clear();
@@ -284,7 +256,7 @@ import { mobileLayout } from "./76-mobile.js";
     $('upload-date-cancel').onclick=()=>uploadDateDialog.close();
     uploadDateDialog.addEventListener('close',()=>{
     if(mobileLayout.matches)$('mobile-more').querySelector('summary').focus({preventScroll:true});
-  });
+  },{signal});
     $('upload-date-apply').onclick=()=>{
     const items=[...selectedUploadDates].flatMap(date=>uploadsByDate.get(date)).sort(compareByUploadTime);
     if(!items.length)return;
@@ -307,7 +279,7 @@ import { mobileLayout } from "./76-mobile.js";
     const show=button.getAttribute('aria-expanded')!=='true';
     button.setAttribute('aria-expanded',String(show));
     button.setAttribute('aria-label',show?'隐藏本题答案':'查看本题答案');
-  });
+  },{signal});
     $('question-list').onchange=async e=>{const masteryId=e.target.dataset.masteryId;if(masteryId){const q=workspace.state.questions.find(q=>q.id===masteryId);if(!q)return;const mastered=e.target.checked;e.target.disabled=true;const ok=await commitMastery([masteryId],mastered);e.target.disabled=false;if(!ok){e.target.checked=!mastered;renderAll();return;}renderAll();toast(mastered?'已标记为已掌握':'已改回待复习');return;}const id=e.target.dataset.selectId;if(!id)return;e.target.checked?workspace.selectedIds.add(id):workspace.selectedIds.delete(id);syncCollectionSelection();renderSelection(collectionView.items);updatePreview(false,e.target.checked);};
     $('mark-mastered').onclick=()=>markSelected(true);
     $('mark-review').onclick=()=>markSelected(false);
@@ -315,4 +287,4 @@ import { mobileLayout } from "./76-mobile.js";
     $('clear-selection').onclick=()=>{workspace.selectedIds.clear();renderList(collectionView.items);};
   }
 
-export { changeSubject, renderAll, renderFilterSummary };
+export { changeSubject, renderAll };

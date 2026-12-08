@@ -8,7 +8,7 @@ import { $ } from "./00-core.js";
     {motion:'pleading',file:'beagle-pleading.png',name:'撒娇的比格多栋'},
     {motion:'crying',file:'beagle-crying.png',name:'爆哭的比格多栋'}
   ];
-  function initHomeMascot(){
+  function initHomeMascot(signal){
     const button=$('home-mascot'),image=$('home-mascot-image');
     const bytes=new Uint32Array(1);crypto.getRandomValues(bytes);
     const reaction=mascotReactions[bytes[0]%mascotReactions.length];
@@ -24,7 +24,8 @@ import { $ } from "./00-core.js";
       const tick=()=>{if(frames>=6){reset();return;}image.src=frames%2?base:wave;frames++;button._mascotTimer=setTimeout(tick,100);};
       button._mascotTimer=setTimeout(tick,100);
     };
-    button.addEventListener('animationend',e=>{if(e.target===button)button.classList.remove('is-playing');});
+    signal.addEventListener('abort',()=>clearTimeout(button._mascotTimer),{once:true});
+    button.addEventListener('animationend',e=>{if(e.target===button)button.classList.remove('is-playing');},{signal});
   }
 
 export { initHomeMascot };

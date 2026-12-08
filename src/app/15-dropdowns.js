@@ -70,8 +70,9 @@ import { $ } from "./00-core.js";
     item.scrollIntoView({block:'nearest'});
   }
 
-  function initDropdowns(){
+  function initDropdowns(signal){
     const menu=$('dropdown-menu');
+    signal.addEventListener('abort',()=>{closeDropdown();dropdowns.clear();},{once:true});
     for(const select of document.querySelectorAll('select[id]')){
       const button=document.createElement('button');
       button.type='button';
@@ -99,7 +100,7 @@ import { $ } from "./00-core.js";
       const field={select,button,label,name};
       dropdowns.set(select.id,field);
       syncDropdown(select.id);
-      select.addEventListener('change',()=>syncDropdown(select.id));
+      select.addEventListener('change',()=>syncDropdown(select.id),{signal});
       button.onclick=()=>openDropdownField===field?closeDropdown(true):openDropdown(field);
       button.onkeydown=event=>{
         if(event.key!=='ArrowDown'&&event.key!=='ArrowUp')return;
@@ -119,7 +120,7 @@ import { $ } from "./00-core.js";
       syncDropdown(select.id);
       select.dispatchEvent(new Event('input',{bubbles:true}));
       select.dispatchEvent(new Event('change',{bubbles:true}));
-    });
+    },{signal});
     menu.addEventListener('keydown',event=>{
       if(event.key==='Escape'||event.key==='Tab'){
         if(event.key==='Escape'){event.preventDefault();event.stopPropagation();}
@@ -134,16 +135,16 @@ import { $ } from "./00-core.js";
       const to=key==='Home'?0:key==='End'?items.length-1:
         (index+(key==='ArrowDown'?1:-1)+items.length)%items.length;
       items[to]?.focus();
-    });
+    },{signal});
     function closeOutside(event){
       if(openDropdownField&&!openDropdownField.button.contains(event.target)&&!menu.contains(event.target))closeDropdown();
     }
-    document.addEventListener('pointerdown',closeOutside);
-    document.addEventListener('focusin',closeOutside);
-    window.addEventListener('resize',()=>closeDropdown(menu.contains(document.activeElement)));
+    document.addEventListener('pointerdown',closeOutside,{signal});
+    document.addEventListener('focusin',closeOutside,{signal});
+    window.addEventListener('resize',()=>closeDropdown(menu.contains(document.activeElement)),{signal});
     window.addEventListener('scroll',event=>{
       if(event.target!==menu)closeDropdown(menu.contains(document.activeElement));
-    },{capture:true,passive:true});
+    },{signal,capture:true,passive:true});
   }
 
 export { closeDropdown, focusDropdown, initDropdowns, syncDropdown };

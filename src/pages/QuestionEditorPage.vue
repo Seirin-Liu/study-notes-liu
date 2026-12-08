@@ -1,5 +1,5 @@
 <script setup>
-import { editorView } from '../app/50-editor.js';
+import { applyConflictingDraft, editorView } from '../app/50-editor.js';
 import EditorChoicePreview from '../app/EditorChoicePreview.vue';
 </script>
 
@@ -43,7 +43,7 @@ import EditorChoicePreview from '../app/EditorChoicePreview.vue';
         <textarea id="f-question" rows="4" required maxlength="20000"
             placeholder="输入题目；行内公式用 \( ... \)，独立公式用 \[ ... \]。"></textarea>
         <section id="editor-question-options" class="editor-question-options"
-          aria-labelledby="editor-question-options-title" contenteditable="false" hidden>
+          aria-labelledby="editor-question-options-title" contenteditable="false" :hidden="editorView.answerType!=='single-choice'">
           <h3 id="editor-question-options-title">选项预览</h3>
           <div id="editor-question-option-content">
             <EditorChoicePreview v-if="editorView.choices.length" :choices="editorView.choices" :correct-option="editorView.correctOption" />
@@ -62,21 +62,21 @@ import EditorChoicePreview from '../app/EditorChoicePreview.vue';
         <p id="image-message" role="status"></p>
       </section>
       <div class="form-grid editor-answer-controls">
-        <label id="answer-type-field" for="f-answer-type"><span>答案类型</span>
+        <label id="answer-type-field" for="f-answer-type" :hidden="editorView.kind==='note'"><span>答案类型</span>
           <select id="f-answer-type" aria-label="答案类型">
             <option value="text">文本答案</option>
             <option value="judgment">判断题（正确 / 错误）</option>
             <option value="single-choice">单选题（A / B / C / D）</option>
           </select>
         </label>
-        <label id="judgment-answer-field" for="f-judgment-answer" hidden><span>正确答案</span>
+        <label id="judgment-answer-field" for="f-judgment-answer" :hidden="editorView.answerType!=='judgment'"><span>正确答案</span>
           <select id="f-judgment-answer" aria-label="正确答案">
             <option value="">选择判断结果</option>
             <option value="正确">正确</option>
             <option value="错误">错误</option>
           </select>
         </label>
-        <label id="choice-answer-field" for="f-choice-answer" hidden><span>正确选项</span>
+        <label id="choice-answer-field" for="f-choice-answer" :hidden="editorView.answerType!=='single-choice'"><span>正确选项</span>
           <select id="f-choice-answer" aria-label="正确选项">
             <option value="">选择正确选项</option>
             <option value="A">A</option>
@@ -85,31 +85,31 @@ import EditorChoicePreview from '../app/EditorChoicePreview.vue';
             <option value="D">D</option>
           </select>
         </label>
-        <label id="text-answer-field" for="f-answer"><span>答案</span>
+        <label id="text-answer-field" for="f-answer" :hidden="editorView.answerType!=='text'"><span>答案</span>
           <textarea id="f-answer" rows="3" maxlength="10000" placeholder="填写正确答案"></textarea>
         </label>
       </div>
-      <fieldset id="choice-option-fields" class="editor-choice-fields" hidden>
+      <fieldset id="choice-option-fields" class="editor-choice-fields" :hidden="editorView.answerType!=='single-choice'">
         <legend>单选题选项</legend>
-        <div class="editor-choice-option" data-option-key="A">
+        <div class="editor-choice-option" data-option-key="A" :class="{'is-correct': editorView.correctOption==='A'}">
           <label for="f-option-A">A</label>
           <textarea id="f-option-A" rows="2" maxlength="10000" placeholder="选项 A 的内容"></textarea>
           <button type="button" class="option-insert-image" data-insert-image-field="option-A"
             title="插入图片" aria-label="在选项 A 中插入图片"><i data-icon="image"></i></button>
         </div>
-        <div class="editor-choice-option" data-option-key="B">
+        <div class="editor-choice-option" data-option-key="B" :class="{'is-correct': editorView.correctOption==='B'}">
           <label for="f-option-B">B</label>
           <textarea id="f-option-B" rows="2" maxlength="10000" placeholder="选项 B 的内容"></textarea>
           <button type="button" class="option-insert-image" data-insert-image-field="option-B"
             title="插入图片" aria-label="在选项 B 中插入图片"><i data-icon="image"></i></button>
         </div>
-        <div class="editor-choice-option" data-option-key="C">
+        <div class="editor-choice-option" data-option-key="C" :class="{'is-correct': editorView.correctOption==='C'}">
           <label for="f-option-C">C</label>
           <textarea id="f-option-C" rows="2" maxlength="10000" placeholder="选项 C 的内容"></textarea>
           <button type="button" class="option-insert-image" data-insert-image-field="option-C"
             title="插入图片" aria-label="在选项 C 中插入图片"><i data-icon="image"></i></button>
         </div>
-        <div class="editor-choice-option" data-option-key="D">
+        <div class="editor-choice-option" data-option-key="D" :class="{'is-correct': editorView.correctOption==='D'}">
           <label for="f-option-D">D</label>
           <textarea id="f-option-D" rows="2" maxlength="10000" placeholder="选项 D 的内容"></textarea>
           <button type="button" class="option-insert-image" data-insert-image-field="option-D"
@@ -137,13 +137,26 @@ import EditorChoicePreview from '../app/EditorChoicePreview.vue';
       <textarea
             id="f-explanation" rows="4" maxlength="20000" placeholder="写下解题思路，为什么对，为什么错。"></textarea>
       <div id="formula-check" class="formula-check" :class="{'has-errors': editorView.formulaErrors}" aria-live="polite">{{ editorView.formulaMessage }}</div>
+      <p id="form-message" role="alert" class="form-message"></p>
+      <section v-if="editorView.conflict?.question" class="editor-conflict" aria-labelledby="editor-conflict-title">
+        <h3 id="editor-conflict-title">核对题目改动</h3>
+        <p>继续保存会把你在草稿里修改的字段写入当前版本。</p>
+        <details v-for="item in editorView.conflict.changes" :key="item.key" open>
+          <summary>{{ item.label }}</summary>
+          <dl>
+            <div><dt>开始编辑时</dt><dd>{{ item.before }}</dd></div>
+            <div><dt>题库当前版本</dt><dd>{{ item.stored }}</dd></div>
+            <div><dt>我的草稿</dt><dd>{{ item.draft }}</dd></div>
+          </dl>
+        </details>
+        <button id="save-conflicting-draft" type="button" class="secondary" @click="applyConflictingDraft">将草稿改动保存到当前版本</button>
+      </section>
       <div class="form-footer"><label class="mastery-switch editor-mastery" title="点一下切换已掌握"><input
             type="checkbox" id="f-mastered" role="switch" aria-label="这道题是否已掌握"><span class="mastery-track"
             aria-hidden="true"></span><span class="mastery-label">待复习</span></label>
         <div><button type="button" id="cancel-btn" class="secondary">取消</button><button type="submit"
             class="primary" id="save-question-btn"><i data-icon="check"></i>保存到本地</button></div>
       </div>
-      <p id="form-message" role="alert" class="form-message"></p>
     </form>
   </section>
 </template>

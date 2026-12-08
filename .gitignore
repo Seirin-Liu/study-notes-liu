@@ -1,11 +1,8 @@
 node_modules/
 .openai/
 .sites-runtime/
-data/history/
-data/print-history/
-data/review-history/
-data/subjects/
-data/*.tmp
+/data/*
+!/data/topics.json
 *.zip
 .env
 .env.*
@@ -14,4 +11,3 @@ Thumbs.db
 
 # Local photo-processing drafts and private question images
 work/
-data/assets/

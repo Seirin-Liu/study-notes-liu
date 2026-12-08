@@ -4,7 +4,7 @@
 
 用户在 Codex 发题时，将题干、答案、完整解析、备注分别写入标准 JSON；所有数学/物理公式和化学式使用 KaTeX 支持的 LaTeX。
 
-- 阅读 `QUESTION_FORMAT.md`；默认调用 `node scripts/add-question.mjs <题目.json>` 写入 `data/subjects/<学科>.json`。不要改应用代码来录入题目。
+- 阅读 `QUESTION_FORMAT.md`；默认调用 `node scripts/add-question.mjs <题目.json>` 写入题库目录下的 `subjects/<学科>.json`。不要改应用代码来录入题目。
 - 行内公式使用 `\(...\)`；独立公式使用 `\[...\]`；化学式在公式内用 `\ce{...}`。JSON 字符串中的每个反斜杠写成 `\\`。
 - 核对原题、答案、推导、方程式系数、电荷、反应条件和用量。无法辨认的内容应询问，不能凭空补题。
 - 化学反应在 `equation` 中保存排版式，在 `equationPlain` 中保存可核查的普通文本式；离子电荷用 `^2-` 或 `^+`。
@@ -23,15 +23,20 @@
 - 必要的非公式图像由 Codex 裁取或准确重绘，持久保存在项目内；需保留关键标注，并在对应位置参与打印排版。无法辨认先询问，不得编造图像信息。
 - 录入照片题图时，先裁去无关区域、转正并校正倾斜，再做黑白灰度和清晰化处理；保留原图的线条、标注与关键信息。
 - 日期筛选、逐题选择和基础题图协议已实现。题图使用 `images` 文件名数组与正文 `[[image:文件名]]` 位置标记；按 `QUESTION_FORMAT.md` 保存并验证，复杂图文分页仍需人工检查。
-- 录题用 `work/` 保存中间 JSON；持久题图放在 `data/assets/<question-id>/`。不得把临时路径作为题图引用。备份包含整个 data；图片不能随意删除，以免破坏历史快照。
+- 录题用 `work/` 保存中间 JSON；持久题图放在题库目录下的 `assets/<question-id>/`。不得把临时路径作为题图引用。备份包含整个题库目录；图片不能随意删除，以免破坏历史快照。
 - 不自动提交、推送本地照片、题库或图像。应用代码开发可以在用户授权范围内提交；默认仍保持本地运行。
+
+## 个人题库目录
+
+- 服务、录题与校验共用同一个目录解析规则。显式设置 `ZHIXU_DATA_DIR` 时优先使用该路径。此 Mac 的默认目录是 `~/Library/Application Support/StudyNotes/data`，旧工作区内的 `data/` 只用于尚未迁移的题库。
+- 仓库的 `data/topics.json` 是共享专题字典，`examples/demo-library.json` 是新环境示例。录题前可用 `node --input-type=module -e "import {resolveDataDirectory} from './lib/data-directory.mjs'; console.log(resolveDataDirectory())"` 确认实际目录。
 
 ## 前端源码与构建
 
 - Vue 应用入口在 `src/main.js`，路由在 `src/router.js`。页面和弹窗在 `src/pages/`，复用组件及交互逻辑在 `src/app/`。
 - `npm run dev` 启动支持热更新的本地开发服务。改完运行 `npm run build` 生成本地 Node 服务提供的网页与脚本。
 - `tests/build.test.cjs` 检查 Vite 的发布文件是否与源码同步。
-- 不改录题数据协议；前端改动后需跑 `node --test tests/*.test.cjs tests/*.test.mjs` 与 `node scripts/validate.mjs`。
+- 不改录题数据协议；前端改动后需跑 `npm test` 与 `node scripts/validate.mjs`。
 
 ## 平台支持
 

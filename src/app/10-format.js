@@ -3,7 +3,10 @@ import { esc, imageUrl } from "./00-core.js";
 import { Formula, ImageReferences, NoteSchema } from "./browser-services.js";
 
   function richContent(q,text,equation=false){
-    function renderImage(image,scale=null){const src=imageUrl(q,image);return '<span class="question-inline-image"'+(scale?' data-image-scale="'+scale+'" style="'+ImageReferences.style(scale)+'"':'')+'><button type="button" class="image-thumb" data-image="'+esc(src)+'" data-alt="'+esc(image.alt)+'"><img src="'+esc(src)+'" alt="'+esc(image.alt)+'" loading="lazy"><small>'+esc(image.alt)+'</small></button></span>';}
+    function renderImage(image,scale=null){
+      if(!image.preview&&q.assetVersions?.[image.file]===null)
+        return '<span class="question-image-missing">题图缺失或不可用：'+esc(image.alt||image.file)+' <small>'+esc(image.alt?image.file:'')+'</small></span>';
+      const src=imageUrl(q,image);return '<span class="question-inline-image"'+(scale?' data-image-scale="'+scale+'" style="'+ImageReferences.style(scale)+'"':'')+'><button type="button" class="image-thumb" data-image="'+esc(src)+'" data-alt="'+esc(image.alt)+'"><img src="'+esc(src)+'" alt="'+esc(image.alt)+'" loading="lazy"><small>'+esc(image.alt)+'</small></button></span>';}
     return ImageReferences.parts(text).map(part=>{
       if(part.type==='text')return Formula.render(part.value,{equation});
       const image=(q.images||[]).find(x=>x.file===part.file);

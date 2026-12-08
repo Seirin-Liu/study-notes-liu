@@ -7,7 +7,7 @@
     "build": "node scripts/sync-topics.mjs && vite build",
     "dev": "vite",
     "start": "node server.mjs",
-    "test": "node --test tests/local.test.mjs && node tests/chemistry.cjs",
+    "test": "node scripts/test.mjs && node tests/chemistry.cjs",
     "validate": "node scripts/validate.mjs",
     "compact-history": "node scripts/compact-history.mjs",
     "pack:local": "python3 scripts/package-local.py"

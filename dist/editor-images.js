@@ -24,7 +24,8 @@
   }
 
   class ImageEditor {
-    constructor(onChange) {
+    constructor(onChange, signal) {
+      this.signal=signal;
       this.items = [];
       this.onChange = onChange;
       this.busy = false;
@@ -79,7 +80,7 @@
       if ($('image-scale-apply')) $('image-scale-apply').onclick = () => this.applyScale();
       for (const id of ['image-picker', 'image-scale-dialog']) {
         const dialog = $(id);
-        if (dialog) dialog.addEventListener('close', () => this.restoreCaret());
+        if (dialog) dialog.addEventListener('close', () => this.restoreCaret(), {signal});
       }
     }
 
@@ -149,7 +150,7 @@
         for (const entry of this.editors.values()) {
           if (entry.editor.contains(node)) { this.rememberCaret(entry); break; }
         }
-      });
+      }, {signal:this.signal});
     }
 
     rememberCaret(entry) {

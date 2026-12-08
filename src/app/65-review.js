@@ -86,7 +86,7 @@ import * as Vue from "vue";
     }finally{clearTimeout(timeout);}
   }
 
-  function initReview(){
+  function initReview(signal){
     const setupHeading=$('review-setup-heading');
     const form=$('review-form');
     const selector=$('review-subject');
@@ -254,10 +254,10 @@ import * as Vue from "vue";
       try{
         const data=await request();
         routeChanged=location.href!==page;
-        if(!routeChanged)onSuccess(data);
+        if(!routeChanged&&!signal.aborted)onSuccess(data);
       }catch(error){
         routeChanged=location.href!==page;
-        if(!routeChanged){
+        if(!routeChanged&&!signal.aborted){
           const detail=error.name==='AbortError'?'连接超时。':error.message;
           const feedback=`复习记录操作失败。${detail}请重试。`;
           if(historyDialog.open)historyStatus.textContent=feedback;
@@ -268,10 +268,12 @@ import * as Vue from "vue";
         }
       }finally{
         busy=false;
-        if(routeChanged&&location.pathname==='/review')refreshReviewPage();
-        else{
-          if(location.pathname==='/review'&&workspace.state.questions!==renderedQuestions)showQuestion();
-          updateControls();
+        if(!signal.aborted){
+          if(routeChanged&&location.pathname==='/review')refreshReviewPage();
+          else{
+            if(location.pathname==='/review'&&workspace.state.questions!==renderedQuestions)showQuestion();
+            updateControls();
+          }
         }
       }
     }
@@ -292,7 +294,7 @@ import * as Vue from "vue";
       const endpoint='/'+encodeURIComponent(record.id);
       const correctAnswer=answerType==='text'?null:answer;
       perform(()=>reviewRequest(endpoint,'PATCH',{questionId,choice,answerType,correctAnswer}),saved=>openRecord(saved,'feedback'));
-    });
+    },{signal});
     prev.onclick=()=>move(previousPosition);
     next.onclick=()=>move(nextPosition);
     exit.onclick=()=>{
@@ -365,7 +367,7 @@ import * as Vue from "vue";
         historyDialog.close();
         openRecord(saved,'question');
       });
-    });
+    },{signal});
 
     selector.onchange=()=>{renderReviewTopics();updateControls();};
     topicOptions.onchange=updateControls;
@@ -395,7 +397,7 @@ import * as Vue from "vue";
         pendingCreate=undefined;
         return saved;
       },saved=>openRecord(saved,'question'));
-    });
+    },{signal});
 
     $('review-nav').addEventListener('click',event=>{
       if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
@@ -408,8 +410,12 @@ import * as Vue from "vue";
         renderReviewTopics();
       }
       void router.push('/review');
-    });
+    },{signal});
 
+    signal.addEventListener('abort',()=>{
+      document.body.classList.remove('review-in-progress');
+      Object.assign(reviewView,{topics:[],scope:'',question:null,empty:false,history:[]});
+    },{once:true});
     refreshReviewPage=()=>{
       const requested=router.currentRoute.value.query.session;
       if(workspace.ready&&requested&&requested!==record?.id&&!busy){

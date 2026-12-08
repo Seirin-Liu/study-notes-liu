@@ -36,6 +36,6 @@ import { RouterLink } from 'vue-router';
     <h2>本地录入命令</h2>
     <pre>node scripts/add-question.mjs examples/new-question.json
 node scripts/validate.mjs</pre>
-    <p>题库按学科保存在 <code>data/subjects/</code>，题图保存在 <code>data/assets/</code>。更新同一条记录时，在录入命令末尾加 <code>--replace</code>。完整字段和图片引用格式见项目内的 <code>QUESTION_FORMAT.md</code>。</p>
+    <p>题库按学科保存在 题库目录的 <code>subjects/</code>，题图保存在 题库目录的 <code>assets/</code>。更新同一条记录时，在录入命令末尾加 <code>--replace</code>。完整字段和图片引用格式见项目内的 <code>QUESTION_FORMAT.md</code>。</p>
   </main>
 </template>

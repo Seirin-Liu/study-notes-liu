@@ -1,6 +1,7 @@
 <script setup>
 import { RouterLink } from 'vue-router';
 import SubjectNavigation from '../app/SubjectNavigation.vue';
+import { libraryConnection } from '../app/library-sync.js';
 import { sidebar } from '../app/20-render.js';
 </script>
 
@@ -14,7 +15,7 @@ import { sidebar } from '../app/20-render.js';
     <RouterLink class="guide-link" to="/examples">Codex 问答示例 ↗</RouterLink>
     <div class="sidebar-bottom">
       <div class="save-info"><span class="status-dot"></span>
-        <div><span id="local-status" role="status">本地文件题库</span></div>
+        <div><span id="local-status" role="status">{{ libraryConnection.status }}</span></div>
       </div>
     </div>
   </aside>

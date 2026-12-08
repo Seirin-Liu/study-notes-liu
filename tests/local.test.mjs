@@ -4,18 +4,14 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import http from 'node:http';
 import path from 'node:path';
-import {execFileSync} from 'node:child_process';
+import {execFile, execFileSync} from 'node:child_process';
+import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
-import {LocalStore} from '../lib/store.mjs';
+import {LocalStore, questionVersion} from '../lib/store.mjs';
 import {ReviewStore} from '../lib/review-store.mjs';
 import {Formula,Schema,formulaErrors} from '../lib/formula-engine.mjs';
 import {createApp} from '../server.mjs';
-const rawFixture=JSON.parse(await fs.readFile(new URL('../data/questions.json',import.meta.url),'utf8'));
-const currentTopics={
- '离子反应方程式':'离子反应','实验题':'化学实验','氮与氨':'元素化合物（钠、铝、铁、铜、氯、硫、氮、碳等）',
- '细胞的结构与功能':'细胞的结构与物质运输','动能与机械能':'机械能守恒定律'
-};
-const fixture={...rawFixture,questions:rawFixture.questions.map(question=>({...question,topic:currentTopics[question.topic]||question.topic}))};
+const fixture=JSON.parse(await fs.readFile(new URL('../examples/demo-library.json',import.meta.url),'utf8'));
 async function temporary(){const directory=await fs.mkdtemp(path.join(os.tmpdir(),'zhixu-test-'));await fs.writeFile(path.join(directory,'questions.json'),JSON.stringify(fixture));return {directory,store:new LocalStore(directory),cleanup:()=>fs.rm(directory,{recursive:true,force:true})};}
 test('bundled engine renders fractions, powers, roots, sums and chemical ions',()=>{
  for(const tex of [String.raw`\(\frac{a_1(1-q^n)}{1-q}\)`,String.raw`\(a_n^2=\sqrt{n}\)`,String.raw`\[\sum_{k=1}^n k=\frac{n(n+1)}2\]`,String.raw`\(\ce{S2O3^2- + 2H+ -> S v + SO2 ^ + H2O}\)`]){assert.deepEqual(Formula.check(tex),[]);assert.match(Formula.render(tex),/class="katex"/);assert.match(Formula.render(tex),/<math/);}
@@ -494,5 +490,235 @@ test('review stats rereads only modified records and does not wait for the revie
   assert.deepEqual(await reviews.stats(),{sessions:1,answered:0,correct:0});
   await reviews.remove();
   assert.deepEqual(await reviews.stats(),{sessions:0,answered:0,correct:0});
+ }finally{await t.cleanup();}
+});
+
+test('incremental sync transfers changed subjects and settings, and falls back for an unknown token',async()=>{
+ const t=await temporary();
+ const server=createApp({store:t.store,dataDirectory:t.directory});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const url='http://127.0.0.1:'+server.address().port+'/api/library';
+ const read=async token=>{
+  const response=await fetch(url+'?delta=1&sync='+encodeURIComponent(token));
+  return {status:response.status,body:await response.json()};
+ };
+ try{
+  const {body:initial}=await read('');
+  assert(initial.questions.length&&initial.syncToken);
+  assert.deepEqual((await read(initial.syncToken)).body,{unchanged:true});
+  const file=t.store.subjectFile('math');
+  const oldMath=JSON.parse(await fs.readFile(file,'utf8'));
+  const originalRead=t.store.readSubject.bind(t.store);
+  const reread=[];
+  t.store.readSubject=async(subject,stamp,inspect)=>{
+   if(t.store.subjectCache.get(subject)?.stamp!==stamp)reread.push(subject);
+   return originalRead(subject,stamp,inspect);
+  };
+  await fs.writeFile(file,JSON.stringify({...oldMath,questions:[]}));
+  const {body:changed}=await read(initial.syncToken);
+  assert.equal(changed.baseSyncToken,initial.syncToken);
+  assert.equal(changed.delta,true);
+  assert.deepEqual(changed.subjects,{math:[]});
+  assert(!Object.hasOwn(changed,'questions')&&!Object.hasOwn(changed,'settings'));
+  assert.deepEqual(reread,['math']);
+
+  const saved=await t.store.saveSettings({paper:'A4'},changed.revision);
+  const {body:onlySettings}=await read(changed.syncToken);
+  assert.deepEqual(onlySettings.subjects,{});
+  assert.equal(onlySettings.settings.paper,'A4');
+  assert.equal(onlySettings.revision,saved.revision);
+  assert.deepEqual((await read(saved.syncToken)).body,{unchanged:true});
+  await assert.rejects(t.store.saveSettings({paper:'B5'},initial.revision),{status:409});
+
+  const {body:fromOldTab}=await read(initial.syncToken);
+  assert.deepEqual(fromOldTab.subjects,{math:[]});
+  assert.equal(fromOldTab.settings.paper,'A4');
+  const {body:fallback}=await read('unknown');
+  assert.equal(fallback.questions.length,initial.questions.length-oldMath.questions.length);
+  assert(!fallback.delta);
+
+  await fs.writeFile(file,'{');
+  assert.equal((await read(saved.syncToken)).status,422);
+  await fs.writeFile(file,JSON.stringify(oldMath));
+  const {body:repaired}=await read(saved.syncToken);
+  assert.equal(repaired.subjects.math.length,oldMath.questions.length);
+
+  // The CLI uses a full save. It should only rewrite the affected subject.
+  const records=(await t.store.read()).questions;
+  const chem=records.find(q=>q.subject==='chemistry');
+  const patch=records.map(q=>q.id===chem.id?{...q,notes:'整库接口只修改一科'}:q);
+  await t.store.save({version:2,questions:patch,settings:repaired.settings??saved.settings},repaired.revision);
+  const {body:cliChange}=await read(repaired.syncToken);
+  assert.deepEqual(Object.keys(cliChange.subjects),['chemistry']);
+  assert.equal(cliChange.subjects.chemistry.find(q=>q.id===chem.id).notes,'整库接口只修改一科');
+ }finally{
+  await new Promise(resolve=>server.close(resolve));
+  await t.cleanup();
+ }
+});
+
+test('a clean data directory starts with the public demo and supports verified backup and restore',async()=>{
+ const directory=await fs.mkdtemp(path.join(os.tmpdir(),'zhixu-backup-test-'));
+ try{
+  const source=path.join(directory,'personal');
+  const store=new LocalStore(source);
+  const library=await store.read();
+  const backup=path.join(directory,'backup');
+  const restored=path.join(directory,'restored');
+  assert(library.questions.length&&library.questions.every(q=>q.demo));
+  const history=await store.savePrintRecord({subject:library.questions[0].subject,questionIds:[library.questions[0].id]});
+  const script=fileURLToPath(new URL('../scripts/library-backup.mjs',import.meta.url));
+  const run=(...args)=>execFileSync(process.execPath,[script,...args],{
+   env:{...process.env,ZHIXU_DATA_DIR:source},stdio:'pipe'
+  });
+  run('backup',backup);
+  run('check',backup);
+  run('restore',backup,restored);
+  assert.equal((await new LocalStore(restored).read()).revision,library.revision);
+  assert.deepEqual(await new LocalStore(restored).readPrintHistory(history.subject),[history]);
+  assert.throws(()=>run('restore',backup,restored));
+  assert.equal((await new LocalStore(restored).read()).revision,library.revision);
+  await fs.writeFile(path.join(backup,'subjects',history.subject+'.json'),'{');
+  assert.throws(()=>run('check',backup));
+ }finally{await fs.rm(directory,{recursive:true,force:true});}
+});
+
+
+test('a real CLI process and an API instance reopen the latest files inside the same write queue', {timeout:10000}, async()=>{
+ const t=await temporary();
+ const server=createApp({dataDirectory:t.directory,store:t.store});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const url='http://127.0.0.1:'+server.address().port+'/api/library';
+ let finishWrite;
+ const release=new Promise(resolve=>{finishWrite=resolve;});
+ try{
+  const before=await fetch(url+'?delta=1&sync=').then(response=>response.json());
+  const original=before.questions[0];
+  const importFile=path.join(t.directory,'import.json');
+  await fs.writeFile(importFile,JSON.stringify({...original,id:'cli-concurrent',question:'并发录题'}));
+  const originalCheck=t.store.checkImages.bind(t.store);
+  let notifyWriting;
+  const writing=new Promise(resolve=>{notifyWriting=resolve;});
+  t.store.checkImages=async question=>{
+   notifyWriting();
+   await release;
+   return originalCheck(question);
+  };
+  const web=fetch(url,{
+   method:'PATCH',headers:{'Content-Type':'application/json','X-Zhixu-Local':'1','If-Match':before.revision},
+   body:JSON.stringify({question:{id:original.id,editVersion:original.editVersion,changes:{notes:'网页并发保存'}}})
+  });
+  await writing;
+  const cli=promisify(execFile)(process.execPath,[fileURLToPath(new URL('../scripts/add-question.mjs',import.meta.url)),importFile],
+   {env:{...process.env,ZHIXU_DATA_DIR:t.directory},timeout:9500});
+  try{
+   await new Promise((resolve,reject)=>{
+    const deadline=Date.now()+4000;
+    const poll=async()=>{
+     try{
+      const files=await fs.readdir(t.directory);
+      if(files.some(file=>file.startsWith('.library-writer-')))return resolve();
+      if(Date.now()>deadline)return reject(Error('录题进程没有进入共享写入队列'));
+      setTimeout(poll,20);
+     }catch(error){reject(error);}
+    };
+    void poll();
+   });
+  }finally{finishWrite();}
+  await cli;
+  assert.equal((await web).status,200);
+  const after=await new LocalStore(t.directory).read();
+  assert.equal(after.questions.find(q=>q.id===original.id).notes,'网页并发保存');
+  assert.equal(after.questions.find(q=>q.id==='cli-concurrent').subject,original.subject);
+  assert.equal(after.questions.length,before.questions.length+1);
+ }finally{
+  finishWrite();
+  await new Promise(resolve=>server.close(resolve));
+  await t.cleanup();
+ }
+});
+
+test('per-question revisions allow unrelated changes and report the latest conflicting or deleted record',async()=>{
+ const t=await temporary();
+ const server=createApp({dataDirectory:t.directory,store:t.store});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const url='http://127.0.0.1:'+server.address().port+'/api/library';
+ const save=(bank,question,changes)=>fetch(url,{
+  method:'PATCH',headers:{'Content-Type':'application/json','X-Zhixu-Local':'1','If-Match':bank.revision,'X-Zhixu-Sync':bank.syncToken||''},
+  body:JSON.stringify({question:{id:question.id,editVersion:question.editVersion,changes}})
+ });
+ try{
+  const base=await fetch(url+'?delta=1&sync=').then(response=>response.json());
+  const [first,second]=base.questions;
+  assert.equal(first.subject,second.subject);
+  await t.store.saveSettings({columns:base.settings.columns===1?2:1},base.revision);
+  const edits=await Promise.all([
+   save(base,first,{notes:'甲'}),save(base,second,{explanation:'乙'})
+  ]);
+  for(const response of edits){
+   assert.equal(response.status,200);
+   assert.equal((await response.json()).syncToken,null);
+  }
+  const stale=await save(base,first,{explanation:'草稿'});
+  assert.equal(stale.status,409);
+  const {conflict}=await stale.json();
+  assert.equal(conflict.question.notes,'甲');
+  assert.notEqual(conflict.question.editVersion,first.editVersion);
+  const rebased=await save(base,conflict.question,{explanation:'草稿'});
+  assert.equal(rebased.status,200);
+  assert.equal((await rebased.json()).question.notes,'甲');
+  const current=await t.store.read();
+  assert.equal(current.questions.find(q=>q.id===second.id).explanation,'乙');
+  assert.equal(current.questions.find(q=>q.id===first.id).explanation,'草稿');
+  await t.store.save({...current,questions:current.questions.filter(q=>q.id!==first.id)},current.revision);
+  const deleted=await save(base,first,{notes:'草稿'});
+  assert.equal(deleted.status,409);
+  assert.deepEqual((await deleted.json()).conflict,{question:null});
+  const file=JSON.parse(await fs.readFile(t.store.subjectFile(second.subject),'utf8'));
+  assert(!Object.hasOwn(file.questions[0],'editVersion'));
+ }finally{
+  await new Promise(resolve=>server.close(resolve));
+  await t.cleanup();
+ }
+});
+
+test('asset-only changes sync versions and detailed errors without blocking the library',async()=>{
+ const t=await temporary();
+ try{
+  const initial=await t.store.read();
+  const question=initial.questions[0];
+  const directory=path.join(t.directory,'assets',question.id);
+  const file='diagram.png';
+  const asset=path.join(directory,file);
+  await fs.mkdir(directory,{recursive:true});
+  // The existing local store validates presence and size; the browser decodes image content.
+  await fs.writeFile(asset,'sample');
+  await t.store.saveQuestion({id:question.id,changes:{images:[{file,alt:'题图'}]},editVersion:questionVersion(question)},initial.revision);
+  const first=await t.store.readForSync('',{delta:true});
+  const original=first.assets[question.id][file];
+  assert.equal(typeof original,'string');
+  assert.deepEqual(await t.store.readForSync(first.syncToken,{delta:true}),{unchanged:true});
+  await fs.writeFile(asset,'updated sample');
+  const changed=await t.store.readForSync(first.syncToken,{delta:true});
+  assert.equal(changed.revision,first.revision);
+  assert.deepEqual(changed.subjects,{});
+  assert.notEqual(changed.assetChanges[question.id][file],original);
+  assert.deepEqual(changed.imageIssues,[]);
+  await fs.rm(asset);
+  const missing=await t.store.readForSync(changed.syncToken,{delta:true});
+  assert.equal(missing.revision,first.revision);
+  assert.deepEqual(missing.assetChanges,{[question.id]:{[file]:null}});
+  assert.deepEqual(missing.imageIssues,[{id:question.id,file}]);
+  await assert.rejects(t.store.read(),{status:422});
+  await fs.writeFile(asset,'restored sample');
+  const recovered=await t.store.readForSync(missing.syncToken,{delta:true});
+  assert.notEqual(recovered.assetChanges[question.id][file],null);
+  assert.deepEqual(recovered.imageIssues,[]);
+  assert.equal((await t.store.read()).revision,first.revision);
+
+  // A tab that saw an earlier image version cannot skip its own next sync
+  // just because a different tab has already read the updated image.
+  const saved=await t.store.saveSettings({columns:first.settings.columns===1?2:1},first.revision,first.syncToken);
+  assert.equal(saved.syncToken,null);
  }finally{await t.cleanup();}
 });

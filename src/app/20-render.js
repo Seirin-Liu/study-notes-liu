@@ -4,7 +4,6 @@ import { $, esc, filtered, icon, iconPaths, localDate, renderSelection, subject,
 import { richQuestion } from "./10-format.js";
 import { overviewDashboard } from "./19-overview-vue.js";
 import { syncCollectionSelection } from "./21-collection-vue.js";
-import { renderFilterSummary } from "./40-selection.js";
 import { schedulePreview } from "./50-editor.js";
 import { reviewAccuracy } from "./65-review.js";
 import { scrollToQuestionListEnd } from "./75-scroll.js";
@@ -202,7 +201,6 @@ import * as Vue from "vue";
   const collectionView=Vue.shallowReactive({items:[],pageItems:[],pageCount:1,pages:[],emptyState:''});
   function renderList(items=filtered(),refreshPreview=true){
     stopListEndScroll();
-    renderFilterSummary();
     const {pageNumber,pageCount,pageItems}=paginateQuestions(items,workspace.currentPage);
     // A direct link can target page 2 before the first library response arrives.
     if(workspace.ready)workspace.currentPage=pageNumber;
@@ -214,13 +212,14 @@ import * as Vue from "vue";
     if(refreshPreview)schedulePreview();
   }
 
-  export function bindQuestionList(){
-    $('overview').addEventListener('pointermove',updateOverviewChartTooltip);
-    $('overview').addEventListener('pointerleave',updateOverviewChartTooltip);
-    document.addEventListener('visibilitychange',refreshOverviewReview);
+  export function bindQuestionList(signal){
+    signal.addEventListener('abort',()=>{stopListEndScroll();reviewStatsRequest?.abort();reviewStatsRequest=undefined;},{once:true});
+    $('overview').addEventListener('pointermove',updateOverviewChartTooltip,{signal});
+    $('overview').addEventListener('pointerleave',updateOverviewChartTooltip,{signal});
+    document.addEventListener('visibilitychange',refreshOverviewReview,{signal});
     window.addEventListener('pageshow',event=>{
     if(event.persisted)refreshOverviewReview();
-  });
+  },{signal});
     $('question-pagination').onclick=event=>{
     const button=event.target.closest('[data-page]');
     if(!button||button.disabled)return;
@@ -233,7 +232,7 @@ import * as Vue from "vue";
       const pagination=event.currentTarget;
       Vue.nextTick(()=>pagination.querySelector('[aria-current="page"]')?.focus({preventScroll:true}));
     }
-    Vue.nextTick(()=>{stopListEndScroll=scrollToQuestionListEnd();});
+    Vue.nextTick(()=>{if(!signal.aborted)stopListEndScroll=scrollToQuestionListEnd();});
   };
   }
 

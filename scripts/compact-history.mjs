@@ -6,10 +6,9 @@
 //   node scripts/compact-history.mjs --apply  执行压缩
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {resolveDataDirectory} from '../lib/data-directory.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const dataDirectory = process.env.ZHIXU_DATA_DIR || path.join(root, 'data');
+const dataDirectory = resolveDataDirectory();
 const history = path.join(dataDirectory, 'history');
 const archive = path.join(dataDirectory, 'history-archive');
 const apply = process.argv.includes('--apply');

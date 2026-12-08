@@ -5,7 +5,7 @@ import { updatePreview } from "./55-preview.js";
 import { Printer } from "./browser-services.js";
 
 const mobileLayout=matchMedia('screen and (max-width: 640px)');
-function initMobileLayout(){
+function initMobileLayout(signal){
   const more=$('mobile-more'),toolbar=$('mobile-toolbar'),openPreview=$('mobile-show-preview');
   const heading=document.querySelector('.right-rail > .heading-tools');
   const controls=$('batch-selection-tools');
@@ -50,16 +50,17 @@ function initMobileLayout(){
       more.open=false;
       if(event.target.closest('button')!==openPreview||!document.body.classList.contains('mobile-preview-open'))summary.focus({preventScroll:true});
     }
-  });
+  },{signal});
   document.addEventListener('click',event=>{
     if(!more.contains(event.target))more.open=false;
-  });
+  },{signal});
   more.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&more.open){more.open=false;summary.focus();}
-  });
-  $('subject-nav').addEventListener('click',()=>setPreview(false));
-  router.afterEach((to,from)=>{if(to.path!==from.path)setPreview(false);});
-  mobileLayout.addEventListener('change',layout);
+  },{signal});
+  $('subject-nav').addEventListener('click',()=>setPreview(false),{signal});
+  const stopRoute=router.afterEach((to,from)=>{if(to.path!==from.path)setPreview(false);});
+  signal.addEventListener('abort',()=>{stopRoute();document.body.classList.remove('mobile-preview-open');},{once:true});
+  mobileLayout.addEventListener('change',layout,{signal});
   layout();
 }
 

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, onBeforeUnmount } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import CollectionDialogs from './CollectionDialogs.vue';
 import CollectionPage from './CollectionPage.vue';
@@ -12,10 +12,13 @@ import ReviewHistoryDialog from './ReviewHistoryDialog.vue';
 import ReviewPage from './ReviewPage.vue';
 import WorkspaceSidebar from './WorkspaceSidebar.vue';
 import { workspace } from '../app/00-core.js';
+import { libraryConnection } from '../app/library-sync.js';
 import { startWorkspace } from '../app/70-boot.js';
 
 const route = useRoute();
-onMounted(startWorkspace);
+let stopWorkspace;
+onMounted(()=>{stopWorkspace=startWorkspace();});
+onBeforeUnmount(()=>stopWorkspace?.());
 const reviewing = computed(() => route.name === 'review');
 const showingExamples = computed(() => route.name === 'examples');
 </script>
@@ -26,7 +29,7 @@ const showingExamples = computed(() => route.name === 'examples');
     <main>
       <div class="workspace">
 
-        <div id="sync-error" role="alert" hidden></div>
+        <div id="sync-error" role="alert" :hidden="!libraryConnection.message">{{ libraryConnection.message }}</div>
         <ReviewPage :hidden="!reviewing" />
         <div id="library-workbench" class="workbench" :hidden="reviewing">
           <div class="collection-header">

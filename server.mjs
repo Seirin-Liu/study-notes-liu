@@ -5,7 +5,8 @@ import {BlockList} from 'node:net';
 import {networkInterfaces} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {LocalStore} from './lib/store.mjs';
+import {resolveDataDirectory} from './lib/data-directory.mjs';
+import {LocalStore, questionVersion} from './lib/store.mjs';
 import {ReviewStore} from './lib/review-store.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const isLocalJson=req=>req.headers['x-zhixu-local']==='1'&&req.headers['content-type']?.startsWith('application/json');
@@ -23,7 +24,7 @@ async function readJson(req,limit,limitMessage){
  try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}
  catch{throw Object.assign(Error('JSON 解析失败。'),{status:400});}
 }
-export function createApp({dataDirectory=process.env.ZHIXU_DATA_DIR||path.join(root,'data'),store=new LocalStore(dataDirectory),reviews=new ReviewStore(store),lan}={}){
+export function createApp({dataDirectory=resolveDataDirectory(),store=new LocalStore(dataDirectory),reviews=new ReviewStore(store),lan}={}){
  const subnet=lan?new BlockList():null;
  if(lan)subnet.addSubnet(lan.address,lan.prefix);
  return http.createServer(async(req,res)=>{
@@ -82,7 +83,7 @@ export function createApp({dataDirectory=process.env.ZHIXU_DATA_DIR||path.join(r
    }
    if(url.pathname==='/api/library'){
     if(req.method==='GET'){
-     const library=url.searchParams.has('sync')?await store.readForSync(url.searchParams.get('sync')):await store.read();
+     const library=url.searchParams.has('sync')?await store.readForSync(url.searchParams.get('sync'),{delta:url.searchParams.get('delta')==='1'}):await store.read();
      res.setHeader('X-Zhixu-Review-Revision',reviews.statsRevision);
      return send(200,library);
     }
@@ -90,10 +91,14 @@ export function createApp({dataDirectory=process.env.ZHIXU_DATA_DIR||path.join(r
      if(!isLocalJson(req))return send(403,{error:'本地保存请求格式不正确。'});
      const data=await readJson(req,10*1024*1024,'题库文件超过 10 MB。');
      const revision=req.headers['if-match'];
-     if(req.method==='PUT')return send(200,await store.save(data,revision));
-     if(data?.question)return send(200,await store.saveQuestion(data.question,revision));
-     if(data?.settings)return send(200,await store.saveSettings(data.settings,revision));
-     return send(200,await store.saveMastery(data||{},revision));
+     const clientSyncToken=req.headers['x-zhixu-sync'];
+     if(req.method==='PUT'){
+      const saved=await store.save(data,revision,clientSyncToken);
+      return send(200,{...saved,questions:saved.questions.map(question=>({...question,editVersion:questionVersion(question)}))});
+     }
+     if(data?.question)return send(200,await store.saveQuestion(data.question,revision,clientSyncToken));
+     if(data?.settings)return send(200,await store.saveSettings(data.settings,revision,clientSyncToken));
+     return send(200,await store.saveMastery(data||{},revision,clientSyncToken));
     }
     return send(405,{error:'不支持的请求方法。'});
    }
@@ -104,7 +109,7 @@ export function createApp({dataDirectory=process.env.ZHIXU_DATA_DIR||path.join(r
    if(!file.startsWith(publicDir+path.sep))return send(403,{error:'路径不可访问。'});
    const ext=path.extname(file).toLowerCase();const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf','.svg':'image/svg+xml','.json':'application/json; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp'};
    const bytes=await fs.readFile(file);res.writeHead(200,{'Content-Type':types[ext]||'application/octet-stream','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"});res.end(req.method==='HEAD'?undefined:bytes);
-  }catch(e){send(e.status|| (e.code==='ENOENT'?404:500),{error:e.status?e.message:e.code==='ENOENT'?'未找到本地文件。':'本地服务发生错误，请查看终端。'});if(!e.status&&e.code!=='ENOENT')console.error(e);}
+  }catch(e){send(e.status|| (e.code==='ENOENT'?404:500),{error:e.status?e.message:e.code==='ENOENT'?'未找到本地文件。':'本地服务发生错误，请查看终端。',...(e.conflict?{conflict:e.conflict}:{})});if(!e.status&&e.code!=='ENOENT')console.error(e);}
  });
 }
 function pickLanInterface(address){
@@ -123,7 +128,7 @@ function listen(server,port,host){
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const portArg=process.argv.indexOf('--port'),lanArg=process.argv.indexOf('--lan');
  const port=Number(portArg>=0?process.argv[portArg+1]:(process.env.PORT||4318));
- const dataDirectory=process.env.ZHIXU_DATA_DIR||path.join(root,'data');
+ const dataDirectory=resolveDataDirectory();
  const listeners=[];
  try{
   if(!Number.isInteger(port)||port<1||port>65535)throw Error('端口必须是 1 至 65535 之间的整数。');
