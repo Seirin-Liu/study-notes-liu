@@ -4,7 +4,7 @@
   display: block; width: 100%; min-height: 110px; padding: 12px 14px;
   border: 1px solid #d7dbe2; border-radius: 8px; background: #fff; color: #20242b;
   font-size: 16px; font-weight: 400; line-height: 1.8; white-space: pre-wrap;
-  overflow-wrap: anywhere; cursor: text;
+  overflow-wrap: anywhere; overflow-x: auto; cursor: text;
 }
 .image-text-editor:focus { outline: none; border-color: #8eafe0; }
 .image-text-editor:empty::before { content: attr(data-placeholder); color: #8a9099; pointer-events: none; }
@@ -228,3 +228,29 @@ dialog.editor-image-dialog::backdrop { background: #1d253b55; }
   color: #14633b;
   border-radius: 4px;
 }
+
+.editor-formula-token {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 .18em;
+  border-radius: 4px;
+  cursor: pointer;
+  /* A scrolling inline-block uses its bottom edge as its baseline. */
+  vertical-align: baseline;
+}
+.editor-formula-token:hover { background: #eaf1fa; }
+.editor-formula-token:focus-visible { outline: 2px solid #527fb8; }
+.editor-formula-display { display: block; width: fit-content; max-width: 100%; margin-inline: auto; overflow-x: auto; }
+.editor-formula-display .katex-display { margin: .45em 0; }
+.formula-editor-dialog { width: min(520px, calc(100% - 24px)); }
+.formula-editor-dialog textarea { width: 100%; font: 16px ui-monospace, monospace; resize: vertical; }
+.formula-editor-layout { display: flex; gap: .5em; align-items: center; }
+.formula-editor-preview {
+  min-height: 60px;
+  padding: 12px;
+  margin-top: 10px;
+  overflow-x: auto;
+  border: 1px solid #d8dfe7;
+  border-radius: 8px;
+}
+#editor-formula-message { color: #8e3c2d; overflow-wrap: anywhere; }

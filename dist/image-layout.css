@@ -31,6 +31,32 @@
   text-align: left;
 }
 
+#question-list .question-inline-image {
+  max-width: min(100%, 300px);
+  margin-left: 0;
+}
+
+#question-list .question-inline-image .image-thumb {
+  cursor: zoom-in;
+}
+
+#question-list .question-inline-image .image-thumb img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 190px;
+}
+
+@media (max-width: 640px) {
+  #question-list .question-inline-image {
+    max-width: min(100%, 260px);
+  }
+
+  #question-list .question-inline-image .image-thumb img {
+    max-height: 160px;
+  }
+}
+
 .print-image {
   max-width: 100%;
   margin: 6px auto;

@@ -20,8 +20,7 @@ import { initMobileLayout } from "./76-mobile.js";
     for(const button of document.querySelectorAll('[data-insert]')){
       button.addEventListener('click',()=>{
         const field=button.closest('[data-tool-field]')?.dataset.toolField;
-        if(field)editorImages.focusField(field);
-        editorImages.insertText(snippets[button.dataset.insert]);
+        editorImages.openFormula(field, snippets[button.dataset.insert] || '');
       },{signal});
     }
   }

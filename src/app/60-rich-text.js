@@ -121,6 +121,10 @@ import { editorImages } from "./50-editor.js";
     const editor=richEditorFor(field);
     const range=richRangeIn(editor);
     if(editor&&range){
+      if([...editor.querySelectorAll('[data-formula-token], [data-image-token]')].some(node=>range.intersectsNode(node))){
+        toast('请单独选中文字后再设置'+name);
+        return;
+      }
       const removing=hasRichWrap(editor,range,open,close);
       const changed=removing?unwrapRich(editor,range,open,close):markRich(editor,range,open,close);
       if(changed){syncRichInput(field,editor);toast((removing?'已取消':'已应用')+name);}

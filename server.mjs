@@ -73,6 +73,11 @@ export function createApp({dataDirectory=resolveDataDirectory(),store=new LocalS
     return creating?send(201,await reviews.create(data)):send(200,await reviews.update(id,data));
    }
    if(url.pathname==='/api/print-history'){
+    if(req.method==='DELETE'){
+     if(!isLocalJson(req))return send(403,{error:'本地打印记录请求格式不正确。'});
+     await store.deletePrintRecord(url.searchParams.get('subject'),url.searchParams.get('id'));
+     return send(200,{ok:true});
+    }
     if(req.method==='GET')return send(200,{records:await store.readPrintHistory(url.searchParams.get('subject'))});
     if(req.method==='POST'){
      if(!isLocalJson(req))return send(403,{error:'本地保存请求格式不正确。'});

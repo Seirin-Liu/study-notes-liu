@@ -292,6 +292,7 @@ import * as Vue from "vue";
     else void router.replace(workspace.selectedSubject?'/'+workspace.selectedSubject:'/overview');
   }
   function resetEditor(){
+    editorImages.closeFormula();
     restoringDraft=undefined;
     $('question-form').inert=false;
     closeDropdown();

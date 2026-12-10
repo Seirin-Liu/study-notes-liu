@@ -275,6 +275,18 @@ test('print history keeps subject and selection order across app instances and d
   const reopened=new LocalStore(t.directory);
   assert.deepEqual(await reopened.readPrintHistory('chemistry'),records);
   assert.deepEqual(await reopened.readPrintHistory('math'),[other]);
+  const remove=(subject,id,requestHeaders=headers)=>fetch(url+'?'+new URLSearchParams({subject,id}),{
+   method:'DELETE',headers:requestHeaders
+  });
+  assert.equal((await remove('chemistry',first.id,{})).status,403);
+  assert.equal((await remove('chemistry','../settings')).status,422);
+  assert.equal((await remove('math',first.id)).status,200);
+  assert.deepEqual(await list('chemistry'),records);
+  const libraryRevision=(await reopened.read()).revision;
+  for(let attempt=0;attempt<2;attempt++)assert.equal((await remove('chemistry',first.id)).status,200);
+  assert.deepEqual(await reopened.readPrintHistory('chemistry'),[second]);
+  assert.deepEqual(await reopened.readPrintHistory('math'),[other]);
+  assert.equal((await reopened.read()).revision,libraryRevision);
  }finally{
   await new Promise(resolve=>server.close(resolve));
   await t.cleanup();
@@ -720,5 +732,60 @@ test('asset-only changes sync versions and detailed errors without blocking the 
   // just because a different tab has already read the updated image.
   const saved=await t.store.saveSettings({columns:first.settings.columns===1?2:1},first.revision,first.syncToken);
   assert.equal(saved.syncToken,null);
+ }finally{await t.cleanup();}
+});
+
+test('reopens and completes an interrupted cross-subject move',async()=>{
+ const t=await temporary();
+ try{
+  const before=await t.store.read();
+  const original=before.questions.find(q=>q.subject==='chemistry');
+  const topic=before.questions.find(q=>q.subject==='biology').topic;
+  const child=`
+   import fs from 'node:fs/promises';
+   import {LocalStore} from './lib/store.mjs';
+   const store=new LocalStore(process.env.ZHIXU_TEST_DIRECTORY);
+   const rename=fs.rename.bind(fs);
+   fs.rename=async (source,target)=>{
+    await rename(source,target);
+    if(target===store.subjectFile('chemistry'))process.exit(88);
+   };
+   const before=await store.read();
+   await store.saveQuestion({id:${JSON.stringify(original.id)},changes:{subject:'biology',topic:${JSON.stringify(topic)}}},before.revision);
+  `;
+  assert.throws(()=>execFileSync(process.execPath,['--input-type=module','-e',child],{
+   cwd:fileURLToPath(new URL('../',import.meta.url)),
+   env:{...process.env,ZHIXU_TEST_DIRECTORY:t.directory},stdio:'pipe'
+  }),{status:88});
+  const reopened=new LocalStore(t.directory);
+  const recovered=await reopened.read();
+  assert.equal(recovered.questions.length,before.questions.length);
+  assert.equal(recovered.questions.find(q=>q.id===original.id).subject,'biology');
+  await assert.rejects(fs.access(path.join(t.directory,'.library-transaction.json')),{code:'ENOENT'});
+  assert.equal((await reopened.read()).revision,recovered.revision);
+ }finally{await t.cleanup();}
+});
+
+test('CLI patch rejects a stale preview version and preserves untouched fields',async()=>{
+ const t=await temporary();
+ try{
+  const before=await t.store.read();
+  const original=before.questions[0];
+  const file=path.join(t.directory,'patch.json');
+  const run=(...flags)=>execFileSync(process.execPath,[
+   fileURLToPath(new URL('../scripts/add-question.mjs',import.meta.url)),file,'--patch',...flags
+  ],{env:{...process.env,ZHIXU_DATA_DIR:t.directory},encoding:'utf8',stdio:'pipe'});
+  await fs.writeFile(file,JSON.stringify({id:original.id,notes:'新备注'}));
+  const [preview]=JSON.parse(run('--dry-run'));
+  assert.equal((await t.store.read()).revision,before.revision);
+  const edited=await t.store.saveQuestion({id:original.id,changes:{explanation:'网页修改'}},before.revision);
+  await fs.writeFile(file,JSON.stringify({id:original.id,notes:'新备注',editVersion:preview.editVersion}));
+  assert.throws(()=>run(),/有新版本/);
+  assert.equal((await t.store.read()).revision,edited.revision);
+  await fs.writeFile(file,JSON.stringify({id:original.id,notes:'新备注',editVersion:edited.question.editVersion}));
+  run();
+  const saved=(await t.store.read()).questions.find(q=>q.id===original.id);
+  assert.equal(saved.notes,'新备注');
+  assert.equal(saved.explanation,'网页修改');
  }finally{await t.cleanup();}
 });

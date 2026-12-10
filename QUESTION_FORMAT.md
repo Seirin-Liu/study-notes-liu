@@ -88,3 +88,9 @@ node scripts/validate.mjs
 题目列表中的图片和打印预览中的图片都可以点击查看大图。备份和搬迁请复制整个 `data/` 文件夹，单独复制 JSON 无法带走题图。
 
 完整使用目标与图片开发要求见 `docs/PRODUCT_GOAL.md`；照片处理与写入步骤见 `docs/LOCAL_CODEX_WORKFLOW.md`；支持情况见 `docs/IMPLEMENTATION_STATUS.md`。
+
+## 局部更新旧题
+
+输入已有题目的 `id` 和要修改的字段，例如 `{"id":"math-example","notes":"复查定义域"}`。运行 `node scripts/add-question.mjs 修改.json --patch --dry-run` 可预览改动前后的值，去掉 `--dry-run` 即可保存。省略的字段沿用原值，清空文字请显式传空字符串。
+
+预览还会返回 `editVersion`。核对后把这个值放进对应的更新条目，与 `id` 和修改字段一并提交。保存时若该题已变更，整批局部更新会停止并提示重新核对。

@@ -11,6 +11,7 @@
   function plainText(node) {
     if (node.nodeType === 3) return node.nodeValue;
     if (node.nodeType === 1 && node.hasAttribute('data-image-token')) return node.dataset.imageToken;
+    if (node.nodeType === 1 && node.hasAttribute('data-formula-token')) return node.dataset.formulaToken;
     if (node.nodeName === 'BR') return '\n';
     let text = '';
     for (const child of node.childNodes) {
@@ -78,6 +79,7 @@
       if ($('image-scale-value')) $('image-scale-value').oninput = () => this.updateScalePreview();
       if ($('image-scale-cancel')) $('image-scale-cancel').onclick = () => $('image-scale-dialog').close();
       if ($('image-scale-apply')) $('image-scale-apply').onclick = () => this.applyScale();
+      this.setupFormulaDialog();
       for (const id of ['image-picker', 'image-scale-dialog']) {
         const dialog = $(id);
         if (dialog) dialog.addEventListener('close', () => this.restoreCaret(), {signal});
@@ -107,9 +109,13 @@
         editor.addEventListener('keyup', remember);
         editor.addEventListener('mouseup', remember);
         editor.addEventListener('input', e => {
+          if (!e.isComposing && e.inputType === 'insertText') this.renderCompletedFormula(entry);
           input.value = plainText(editor);
           remember();
           if (!e.bubbles) input.dispatchEvent(new Event('input', {bubbles: true}));
+        });
+        editor.addEventListener('compositionend', () => {
+          if (this.renderCompletedFormula(entry)) editor.dispatchEvent(new Event('input', {bubbles: true}));
         });
         editor.addEventListener('beforeinput', e => {
           if (!e.isComposing && ['insertParagraph', 'insertLineBreak'].includes(e.inputType)) {
@@ -134,12 +140,18 @@
         });
         editor.addEventListener('click', e => {
           const chip = e.target.closest('[data-image-token]');
-          if (chip) { e.preventDefault(); this.openScale(chip, entry); }
+          if (chip) { e.preventDefault(); this.openScale(chip, entry); return; }
+          const formula = e.target.closest('[data-formula-token]');
+          if (formula) this.openFormula(entry.field, formula.dataset.formulaToken, formula);
         });
         editor.addEventListener('keydown', e => {
-          if (e.target.hasAttribute('data-image-token') && ['Enter', ' '].includes(e.key)) {
+          if (!['Enter', ' '].includes(e.key)) return;
+          if (e.target.hasAttribute('data-image-token')) {
             e.preventDefault();
             this.openScale(e.target, entry);
+          } else if (e.target.hasAttribute('data-formula-token')) {
+            e.preventDefault();
+            this.openFormula(entry.field, e.target.dataset.formulaToken, e.target);
           }
         });
       }
@@ -187,8 +199,126 @@
       return '<span class="editor-image-token" contenteditable="false" role="button" tabindex="0" data-image-token="' + escape(part.raw) + '" title="' + escape(title) + '" aria-label="' + escape(title) + '">图片' + (index + 1) + (part.scale ? '<small>' + part.scale + '%</small>' : '') + '</span>';
     }
 
+    formulaHTML(token) {
+      const source = token.type === 'error' ? token.value :
+        (token.display ? '\\[' : '\\(') + token.value + (token.display ? '\\]' : '\\)');
+      return '<span class="editor-formula-token' + (token.display ? ' editor-formula-display' : '') +
+        '" contenteditable="false" role="button" tabindex="0" aria-label="编辑公式" title="点击编辑公式" data-formula-token="' +
+        escape(source).replace(/\n/g, '&#10;') + '">' + Formula.render(source).replace(/\n/g, '&#10;') + '</span>';
+    }
+
     fieldHTML(text) {
-      return ImageReferences.parts(text).map(part => part.type === 'image' ? this.chipHTML(part) : Formula.colorText(part.value, escape, true)).join('');
+      return ImageReferences.parts(text).map(part => {
+        if (part.type === 'image') return this.chipHTML(part);
+        return Formula.colorText(part.value, segment => Formula.tokenize(segment).map(token =>
+          token.type === 'text' ? escape(token.value) : this.formulaHTML(token)
+        ).join(''), true);
+      }).join('');
+    }
+
+    renderCompletedFormula(entry) {
+      const selection = window.getSelection();
+      if (!selection.isCollapsed || !selection.rangeCount) return false;
+      const {anchorNode: node, anchorOffset: offset} = selection;
+      if (node?.nodeType !== 3 || !entry.editor.contains(node) ||
+          node.parentElement.closest('[contenteditable="false"]')) return false;
+      const prefix = node.data.slice(0, offset);
+      if (!prefix.endsWith('\\)') && !prefix.endsWith('\\]')) return false;
+      const tokens = Formula.tokenize(prefix);
+      const token = tokens.at(-1);
+      if (token?.type !== 'math') return false;
+      const range = document.createRange();
+      const opener = prefix.lastIndexOf(token.display ? '\\[' : '\\(');
+      let start = opener;
+      while (start > 0 && prefix[start - 1] === '\\') start--;
+      range.setStart(node, start);
+      range.setEnd(node, offset);
+      const chip = range.createContextualFragment(this.formulaHTML(token)).firstChild;
+      range.deleteContents();
+      range.insertNode(chip);
+      range.setStartAfter(chip);
+      range.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      this.rememberCaret(entry);
+      return true;
+    }
+
+    setupFormulaDialog() {
+      const dialog = $('editor-formula-dialog');
+      if (!dialog) return;
+      const source = $('editor-formula-source');
+      const display = $('editor-formula-display');
+      const update = () => this.updateFormulaPreview();
+      source.addEventListener('input', update, {signal:this.signal});
+      display.addEventListener('change', update, {signal:this.signal});
+      $('editor-formula-cancel').onclick = () => dialog.close();
+      $('editor-formula-form').onsubmit = event => {
+        event.preventDefault();
+        const formula = this.updateFormulaPreview();
+        const target = this.formulaTarget;
+        if (!formula || !target) return;
+        const {entry, chip} = target;
+        if (chip && !entry.editor.contains(chip)) { dialog.close(); return; }
+        this.active = entry;
+        dialog.close();
+        if (!chip) {
+          this.insertText(formula);
+          return;
+        }
+        const range = document.createRange();
+        range.selectNode(chip);
+        const replacement = range.createContextualFragment(this.fieldHTML(formula)).firstChild;
+        chip.replaceWith(replacement);
+        range.setStartAfter(replacement);
+        range.collapse(true);
+        entry.range = range;
+        this.restoreCaret();
+        entry.editor.dispatchEvent(new Event('input', {bubbles: true}));
+      };
+      dialog.addEventListener('close', () => {
+        if (dialog.open) return;
+        const target = this.formulaTarget;
+        this.formulaTarget = null;
+        if (target && target.entry.editor.isConnected && !target.entry.editor.closest('[hidden]')) {
+          this.active = target.entry;
+          this.restoreCaret();
+        }
+      }, {signal:this.signal});
+    }
+
+    openFormula(field, source = '', chip = null) {
+      const entry = this.editors.get(field);
+      const dialog = $('editor-formula-dialog');
+      if (!entry || !dialog || dialog.open) return;
+      this.active = entry;
+      if (!chip) this.rememberCaret(entry);
+      this.formulaTarget = {entry, chip};
+      const input = $('editor-formula-source');
+      $('editor-formula-title').textContent = chip ? '编辑公式' : '插入公式';
+      $('editor-formula-display').checked = source.startsWith('\\[');
+      input.value = /^\\[([]/.test(source) ? source.slice(2).replace(/\\[)\]]$/, '') : source;
+      this.updateFormulaPreview();
+      dialog.showModal();
+      input.focus();
+      input.select();
+    }
+
+    updateFormulaPreview() {
+      const input = $('editor-formula-source').value.trim();
+      const display = $('editor-formula-display').checked;
+      const formula = display ? '\\[' + input + '\\]' : '\\(' + input + '\\)';
+      const errors = /\\[()[\]]/.test(input) ? ['请只填写公式内容，行内或独立显示可在上方切换。'] : Formula.check(formula);
+      $('editor-formula-preview').innerHTML = input && !errors.length ? Formula.render(formula) : '';
+      $('editor-formula-message').textContent = input ? errors[0] || '' : '输入公式后显示预览。';
+      $('editor-formula-apply').disabled = !input || !!errors.length;
+      return input && !errors.length ? formula : '';
+    }
+
+    closeFormula() {
+      const dialog = $('editor-formula-dialog');
+      this.formulaTarget = null;
+      if (dialog?.open) dialog.close();
     }
 
     syncFields() {

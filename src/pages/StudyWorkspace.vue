@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from 'vue-router';
 import CollectionDialogs from './CollectionDialogs.vue';
 import CollectionPage from './CollectionPage.vue';
 import FormatGuidePage from './FormatGuidePage.vue';
+import FormulaEditorDialog from './FormulaEditorDialog.vue';
 import ImageDialogs from './ImageDialogs.vue';
 import PrintDialogs from './PrintDialogs.vue';
 import PrintPreviewPanel from './PrintPreviewPanel.vue';
@@ -70,6 +71,7 @@ const showingExamples = computed(() => route.name === 'examples');
   <ReviewHistoryDialog />
   <PrintDialogs />
   <ImageDialogs />
+  <FormulaEditorDialog />
   <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
     <h3 id="confirm-title">删除这道题？</h3>
     <p id="confirm-message">删除后无法恢复，建议先导出备份。</p>

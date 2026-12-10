@@ -161,6 +161,9 @@ body:not(.subject-selected) #print-history-button,body.editing-mode #print-histo
 .print-history-dialog p{margin:14px 0 0;color:#57606a;font-size:14px}
 #print-history-list{display:grid;gap:8px;list-style:none;padding:0;margin:12px 0 0}
 #print-history-list:empty{margin:0}
+#print-history-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#print-history-list .print-history-delete{width:auto;white-space:nowrap}
+#print-history-list .print-history-delete:not(:disabled):hover{color:#a12828}
 #print-history-list button{
   width:100%;
   min-height:46px;

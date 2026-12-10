@@ -7,7 +7,7 @@ import * as Vue from "vue";
 
   let previewJob, optimizePrintOrder=false;
   let optimizeButton;
-  export const printView=Vue.shallowReactive({optimize:false,canOptimize:false,records:[]});
+  export const printView=Vue.shallowReactive({optimize:false,canOptimize:false,records:[],deletingId:null});
 
   function updatePreview(force=false,showLastPage=false){
     clearTimeout(workspace.previewTimer);
@@ -97,6 +97,25 @@ import * as Vue from "vue";
   }
 
   export const formatPrintTime=date=>printHistoryTime.format(new Date(date));
+  export async function deletePrintRecord(record){
+    if(printView.deletingId||record.subject!==workspace.selectedSubject||
+       !window.confirm('删除 '+formatPrintTime(record.createdAt)+' 的打印记录？'))return;
+    const request=printHistoryRequest;
+    printView.deletingId=record.id;
+    try{
+      const query=new URLSearchParams({subject:record.subject,id:record.id});
+      const response=await fetch('/api/print-history?'+query,{
+        method:'DELETE',headers:{'Content-Type':'application/json','X-Zhixu-Local':'1'}
+      });
+      if(!response.ok)throw Error('删除打印记录失败，请重试。');
+      if(request!==printHistoryRequest||!printHistoryDialog.open)return;
+      printView.records=printView.records.filter(item=>item.id!==record.id);
+      printHistoryStatus.textContent=printView.records.length?'打印记录已删除。':'本学科暂无打印记录。';
+      $('print-history-close').focus();
+    }catch(error){
+      if(request===printHistoryRequest&&printHistoryDialog.open)printHistoryStatus.textContent=error.message;
+    }finally{printView.deletingId=null;}
+  }
   export { restorePrintRecord };
   export function bindPrinting(signal){
     signal.addEventListener('abort',()=>{printHistoryRequest?.abort();Printer.cancel();previewJob=null;},{once:true});

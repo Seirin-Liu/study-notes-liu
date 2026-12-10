@@ -33,7 +33,7 @@ import EditorChoicePreview from '../app/EditorChoicePreview.vue';
             <circle cx="8.5" cy="9.5" r="1.6" />
             <path d="m4 17 4.8-4.8a1.6 1.6 0 0 1 2.26 0L16 17" />
             <path d="m13.5 14.5 1.9-1.9a1.6 1.6 0 0 1 2.26 0L21 16" />
-          </svg><span>插入图片</span></button><button type="button" data-insert="fraction">分式</button><button
+          </svg><span>插入图片</span></button><button type="button" data-insert="formula">公式</button><button type="button" data-insert="fraction">分式</button><button
           type="button" data-insert="power">上下标</button><button type="button"
           data-insert="chem">化学式</button><button type="button" data-wrap="bold" title="加粗选中文字（**文字**）"
           class="wrap-button"><b>B</b></button><button type="button" data-wrap="underline"
@@ -128,7 +128,7 @@ import EditorChoicePreview from '../app/EditorChoicePreview.vue';
             <circle cx="8.5" cy="9.5" r="1.6" />
             <path d="m4 17 4.8-4.8a1.6 1.6 0 0 1 2.26 0L16 17" />
             <path d="m13.5 14.5 1.9-1.9a1.6 1.6 0 0 1 2.26 0L21 16" />
-          </svg><span>插入图片</span></button><button type="button" data-insert="fraction">分式</button><button
+          </svg><span>插入图片</span></button><button type="button" data-insert="formula">公式</button><button type="button" data-insert="fraction">分式</button><button
           type="button" data-insert="power">上下标</button><button type="button"
           data-insert="chem">化学式</button><button type="button" data-wrap="bold" title="加粗选中文字（**文字**）"
           class="wrap-button"><b>B</b></button><button type="button" data-wrap="underline"

@@ -300,6 +300,7 @@ input::placeholder,textarea::placeholder{color:#8b95a1}
     padding:14px 24px;
     display:grid;
     grid-template-columns:minmax(0,1fr) 370px;
+    grid-template-rows:44px auto;
     gap:0 24px;
     overflow-y:auto;
     overflow-x:hidden;
@@ -318,6 +319,19 @@ input::placeholder,textarea::placeholder{color:#8b95a1}
     margin-top:10px;
     overflow:visible;
     box-sizing:border-box;
+  }
+  /* 空状态在工具栏和底部说明之间居中。 */
+  body.subject-selected:not(.editing-mode) .collection-panel:has(.collection-empty){
+    display:flex;
+    flex-direction:column;
+  }
+  .collection-panel:has(.collection-empty) #question-list{
+    flex:1 0 auto;
+  }
+  #question-list > .collection-empty{
+    flex:1 0 auto;
+    display:grid;
+    place-items:center;
   }
   /* 右侧列：工具组 + 预览卡片，整体固定 */
   body.subject-selected:not(.editing-mode) .right-rail{

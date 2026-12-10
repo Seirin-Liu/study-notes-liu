@@ -1,6 +1,6 @@
 <script setup>
 import { iconPaths } from '../app/00-core.js';
-import { formatPrintTime, printView, restorePrintRecord } from '../app/55-preview.js';
+import { deletePrintRecord, formatPrintTime, printView, restorePrintRecord } from '../app/55-preview.js';
 import PrintHistoryList from '../app/PrintHistoryList.vue';
 </script>
 
@@ -13,7 +13,7 @@ import PrintHistoryList from '../app/PrintHistoryList.vue';
     <p id="print-history-status" role="status"></p>
     <ul id="print-history-list">
       <PrintHistoryList :records="printView.records" :restore-record="restorePrintRecord"
-        :format-time="formatPrintTime" :chevron-path="iconPaths['chevron-right']" />
+        :delete-record="deletePrintRecord" :deleting-id="printView.deletingId" :format-time="formatPrintTime" :chevron-path="iconPaths['chevron-right']" />
     </ul>
   </dialog>
   <dialog id="pdf-preview-dialog" class="pdf-preview-dialog" aria-labelledby="pdf-preview-title">
