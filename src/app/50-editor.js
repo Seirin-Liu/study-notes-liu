@@ -423,7 +423,7 @@ import * as Vue from "vue";
   async function setSetting(k,v){const before=workspace.revision;if(await commit({settings:{[k]:v}},before,{settings:true})){syncSettings();updatePreview();}else syncSettings();}
   function syncSettings(){const s=workspace.state.settings;$('paper-size').value=s.paper;syncDropdown('paper-size');$('compact-mode').checked=s.compact;$('show-answer').checked=s.answer!==false;$('show-explanation').checked=s.explanation!==false;$('show-notes').checked=s.notes!==false;for(const[n,v]of[['single-column',1],['double-column',2]]){$(n).classList.toggle('active',s.columns===v);$(n).setAttribute('aria-pressed',s.columns===v?'true':'false');}}
 
-  function schedulePreview(){clearTimeout(workspace.previewTimer);workspace.previewTimer=setTimeout(()=>{updatePreview();},170);}
+  function schedulePreview(delay=170){clearTimeout(workspace.previewTimer);workspace.previewTimer=setTimeout(()=>{updatePreview();},delay);}
   function titleFor(){
     const title=(workspace.selectedSubject?subject(workspace.selectedSubject).name:'我的')+'错题专题集';
     if(workspace.topicFilters.size!==1)return title;
@@ -431,8 +431,26 @@ import * as Vue from "vue";
     return title+' · '+NoteSchema.topicName(workspace.selectedSubject,id);
   }
 
+  function handleEditorInput(event){
+    const field=event.target.id.replace(/^(f-|rich-)/,'');
+    if(event.isComposing){
+      if(field==='explanation'){
+        clearTimeout(workspace.previewTimer);
+        clearTimeout(editorFormulaTimer);
+      }
+      return;
+    }
+    if(NoteSchema.optionFields.includes(field))refreshEditorQuestionOptions();
+    scheduleEditorFormulaCheck(event.target.id);
+    scheduleEditorDraft();
+    schedulePreview(field==='explanation'?320:170);
+  }
+
   export function bindEditor(signal){
     editorImages=new ImageEditor(()=>{refreshEditorQuestionOptions();schedulePreview();return persistEditorDraft();},signal);
+    const pageBreakButton=$('insert-page-break');
+    pageBreakButton.addEventListener('mousedown',event=>event.preventDefault(),{signal});
+    pageBreakButton.addEventListener('click',()=>editorImages.insertPageBreak(),{signal});
     signal.addEventListener('abort',()=>{if(workspace.editing){persistEditorDraft();resetEditor();}},{once:true});
     window.addEventListener('pagehide',persistEditorDraft,{signal});
     $('add-btn').onclick=()=>{if(workspace.editing){toast('正在编辑中，保存后可继续录入。');return;}openEditor();};
@@ -443,7 +461,8 @@ import * as Vue from "vue";
     schedulePreview();
   },{signal});
     $('f-subject').addEventListener('change',()=>{updateEditorTopics('');schedulePreview();},{signal});
-    $('question-form').addEventListener('input',e=>{const field=e.target.id.replace(/^(f-|rich-)/,'');if(NoteSchema.optionFields.includes(field))refreshEditorQuestionOptions();scheduleEditorFormulaCheck(e.target.id);scheduleEditorDraft();schedulePreview();},{signal});
+    $('question-form').addEventListener('input',handleEditorInput,{signal});
+    $('question-form').addEventListener('compositionend',handleEditorInput,{signal});
     $('question-form').addEventListener('change',scheduleEditorDraft,{signal});
     $('f-choice-answer').addEventListener('change',refreshEditorQuestionOptions,{signal});
     for(const id of ['f-kind','f-answer-type']){

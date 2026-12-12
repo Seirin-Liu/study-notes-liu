@@ -69,6 +69,11 @@ import { mobileLayout } from "./76-mobile.js";
     refreshFilteredList();
   }
 
+  export function setCollectionKind(kind){
+    workspace.kindFilter=kind;
+    refreshFilteredList();
+  }
+
   function refreshFilteredList(){
     workspace.currentPage=1;
     renderList();

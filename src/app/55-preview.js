@@ -1,13 +1,20 @@
 // 打印预览与保存设置的联动，以及富文本字段的定位工具。
 import { $, selectedQuestions, subject, subjects, toast, workspace } from "./00-core.js";
 import { collectionView, renderList } from "./20-render.js";
-import { draft, titleFor } from "./50-editor.js";
+import { draft, editorImages, titleFor } from "./50-editor.js";
 import { Printer } from "./browser-services.js";
 import * as Vue from "vue";
 
   let previewJob, optimizePrintOrder=false;
   let optimizeButton;
   export const printView=Vue.shallowReactive({optimize:false,canOptimize:false,records:[],deletingId:null});
+
+  function followExplanation(job=previewJob){
+    const question=job?.draft;
+    if(!workspace.editing||job?.pending||!question||$('f-explanation').value!==question.explanation)return;
+    const offset=editorImages.explanationCaret();
+    if(offset!==null)Printer.followExplanation(question,offset);
+  }
 
   function updatePreview(force=false,showLastPage=false){
     clearTimeout(workspace.previewTimer);
@@ -16,7 +23,7 @@ import * as Vue from "vue";
     printView.canOptimize=!workspace.editing&&items.length>1;
     printView.optimize=optimize;
     const title=workspace.editing?subject($('f-subject').value).name+'错题专题集':titleFor();
-    const key=JSON.stringify([title,workspace.state.settings,optimize,items.map(({id,subject,topic,question,answer,answerType,options,explanation,notes,equation,images,assetVersions})=>[
+    const key=JSON.stringify([workspace.editing,title,workspace.state.settings,optimize,items.map(({id,subject,topic,question,answer,answerType,options,explanation,notes,equation,images,assetVersions})=>[
       id,subject,topic,question,answer,answerType,options,explanation,notes,equation,images,assetVersions
     ])]);
     if(!force&&previewJob?.key===key){
@@ -28,13 +35,16 @@ import * as Vue from "vue";
     }
 
     const job={
-      key,pending:true,
+      key,pending:true,draft:workspace.editing?items[0]:null,
       showLastPage:showLastPage||(previewJob?.key===key&&previewJob.pending&&previewJob.showLastPage)
     };
     previewJob=job;
-    job.promise=Printer.render(items,workspace.state.settings,title,Object.fromEntries(subjects.map(s=>[s.id,s.name])),optimize).then(questionIds=>{
+    job.promise=Printer.render(items,workspace.state.settings,title,Object.fromEntries(subjects.map(s=>[s.id,s.name])),optimize,!!job.draft).then(questionIds=>{
       job.pending=false;
-      if(previewJob===job&&job.showLastPage)Printer.last();
+      if(previewJob===job){
+        if(job.showLastPage)Printer.last();
+        else followExplanation(job);
+      }
       return questionIds;
     }).catch(error=>{
       if(previewJob!==job)return;
@@ -118,6 +128,14 @@ import * as Vue from "vue";
   }
   export { restorePrintRecord };
   export function bindPrinting(signal){
+    let caretFrame;
+    document.addEventListener('selectionchange',()=>{
+      if(document.activeElement?.id!=='rich-explanation'||caretFrame!==undefined)return;
+      caretFrame=requestAnimationFrame(()=>{
+        caretFrame=undefined;
+        if(!signal.aborted)followExplanation();
+      });
+    },{signal});
     signal.addEventListener('abort',()=>{printHistoryRequest?.abort();Printer.cancel();previewJob=null;},{once:true});
     optimizeButton=$('optimize-print-order');
     printButton=$('print-btn');

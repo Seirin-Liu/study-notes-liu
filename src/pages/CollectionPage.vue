@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { defaultKindFilter, icon, workspace } from '../app/00-core.js';
-import { filterView } from '../app/40-selection.js';
+import { filterView, setCollectionKind } from '../app/40-selection.js';
 import { collectionView, overviewView } from '../app/20-render.js';
 import OverviewDashboard from '../app/OverviewDashboard.vue';
 import QuestionCard from '../app/QuestionCard.vue';
@@ -12,6 +12,8 @@ const filterCount=computed(()=>workspace.topicFilters.size+Number(workspace.kind
 const heading = computed(() => workspace.selectedSubject
   ? {question:'错题',note:'笔记'}[workspace.kindFilter] || '全部题目'
   : '题库概况 · ' + workspace.state.questions.length + ' 条记录');
+const nextKind = computed(() => workspace.kindFilter === 'note' ? defaultKindFilter : 'note');
+const switchLabel = computed(() => nextKind.value === 'note' ? '切换到笔记' : '切换到错题');
 </script>
 
 <template>
@@ -20,7 +22,13 @@ const heading = computed(() => workspace.selectedSubject
 
     <div class="section-heading">
       <div>
-        <h2 id="collection-title">{{ heading }}</h2><span id="collection-count">{{ workspace.selectedSubject ? collectionView.items.length + ' 道' : '' }}</span>
+        <h2 id="collection-title">{{ heading }}</h2>
+        <button id="collection-kind-toggle" type="button" class="secondary"
+          :hidden="!workspace.selectedSubject" :aria-label="switchLabel" :title="switchLabel"
+          aria-controls="question-list" @click="setCollectionKind(nextKind)">
+          <i data-icon="switch"></i>
+        </button>
+        <span id="collection-count">{{ workspace.selectedSubject ? collectionView.items.length + ' 道' : '' }}</span>
       </div>
       <button id="collection-filter-open" type="button" class="dropdown-control" aria-haspopup="dialog"
         aria-controls="collection-filter-dialog" :aria-expanded="filterView.open" :hidden="!workspace.selectedSubject"

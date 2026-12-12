@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs/promises';import os from 'node:os';import path from 'node:path';import vm from 'node:vm';import {createApp} from '../server.mjs';import ImageReferences from '../dist/image-references.js';
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs/promises';import os from 'node:os';import path from 'node:path';import vm from 'node:vm';import {createApp} from '../server.mjs';import ImageReferences from '../dist/image-references.js';import createFormula from '../dist/math-format.js';
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64');
 test('upload, save, replace and remove image references without breaking history',async()=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'image-api-test-'));await fs.writeFile(path.join(dir,'questions.json'),JSON.stringify({version:2,questions:[]}));const server=createApp({dataDirectory:dir});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
@@ -19,7 +19,7 @@ test('upload, save, replace and remove image references without breaking history
 async function editorFixture(){
  const ids=['image-upload','editor-image-list','image-message','save-question-btn','f-question','f-answer','f-explanation','f-notes','f-equation'];
  const fields=Object.fromEntries(ids.map(id=>[id,{value:'',innerHTML:''}]));let changed=0,sequence=0;
- const context={window:{},document:{getElementById:id=>fields[id]},ImageReferences,Formula:{escape:s=>s},
+ const context={window:{},document:{getElementById:id=>fields[id]},ImageReferences,Formula:createFormula({renderToString:()=>'<span>公式</span>'}),
   crypto:{randomUUID:()=>String(++sequence),getRandomValues:array=>{array[0]=sequence++;return array;}},
   FileReader:class {readAsDataURL(){this.result='data:image/png;base64,test';this.onload();}},
   Image:class {set src(value){this.onload();}},
@@ -62,4 +62,17 @@ test('invalid uploads do not alter images or existing question text',async()=>{
  editor.items=Array.from({length:20},(_,index)=>({file:`image-${index}.png`,alt:'图'}));
  await assert.rejects(()=>editor.add({name:'extra.png',size:24,type:'image/png'}),/20张/);
  assert.equal(editor.images().length,20);
+});
+
+
+test('the rich editor renders saved emphasis alongside colors, formulas and image chips',async()=>{
+ const {editor}=await editorFixture();
+ editor.open('test',[{file:'diagram.png',alt:'题图'}]);
+ const source=String.raw`**标题** [blue]**__解__**[/blue] \(x_1\) [[image:diagram.png]]`;
+ const html=editor.fieldHTML(source,'explanation');
+ assert.match(html,/<strong>标题<\/strong>/);
+ assert.match(html,/data-saved-color="blue"><strong><u>解<\/u><\/strong>/);
+ assert.match(html,/data-formula-token="\\\(x_1\\\)"/);
+ assert.match(html,/data-image-token="\[\[image:diagram\.png\]\]"/);
+ assert.doesNotMatch(html,/\*\*|__/);
 });

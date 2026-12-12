@@ -6,22 +6,86 @@
   const labels = {question: '题目', answer: '答案', explanation: '解析', notes: '备注',
     ...Object.fromEntries(optionFields.map(field => [field, '选项 ' + field.at(-1)]))};
   const escape = value => Formula.escape(String(value));
+  const caretStop = '\uFEFF';
+  const chipSelector = '[data-image-token], [data-formula-token]';
 
-  // Serialize editable image chips and colored spans back to their stored markers.
-  function plainText(node) {
-    if (node.nodeType === 3) return node.nodeValue;
-    if (node.nodeType === 1 && node.hasAttribute('data-image-token')) return node.dataset.imageToken;
-    if (node.nodeType === 1 && node.hasAttribute('data-formula-token')) return node.dataset.formulaToken;
-    if (node.nodeName === 'BR') return '\n';
-    let text = '';
-    for (const child of node.childNodes) {
-      const block = /^(DIV|P|LI)$/.test(child.nodeName);
-      if (block && text && !text.endsWith('\n')) text += '\n';
-      text += plainText(child);
-      if (block && child.nextSibling && !text.endsWith('\n')) text += '\n';
+  function tokenHTML(html, display = false) {
+    const wrapper = '<span class="editor-token-boundary' + (display ? ' is-display' : '') + '">' + html + '</span>';
+    // Inline tokens need editable text positions even at the start of a field
+    // and between adjacent tokens. Display formulas create them on demand.
+    return display ? wrapper : caretStop + wrapper + caretStop;
+  }
+
+  function rangeBesideToken(token, after) {
+    const wrapper = token.closest('.editor-token-boundary');
+    let text = after ? wrapper.nextSibling : wrapper.previousSibling;
+    if (text?.nodeType !== 3 || !text.length) {
+      text = document.createTextNode(caretStop);
+      if (after) wrapper.after(text);
+      else wrapper.before(text);
     }
-    const color = node.nodeType === 1 && node.dataset.savedColor;
-    return color && text ? `[${color}]${text}[/${color}]` : text;
+    const range = document.createRange();
+    range.setStart(text, after ? Number(text.data.startsWith(caretStop)) : text.length);
+    range.collapse(true);
+    return range;
+  }
+
+  const boldMark = 1;
+  const underlineMark = 2;
+
+  function inlineMarks(node, marks = 0) {
+    if (node.nodeType !== 1) return marks;
+    const {fontWeight, textDecorationLine} = node.style;
+    if (node.matches('b, strong') || fontWeight === 'bold' || Number(fontWeight) >= 600) marks |= boldMark;
+    if (fontWeight === 'normal' || (fontWeight && Number(fontWeight) < 600)) marks &= ~boldMark;
+    if (node.matches('u') || textDecorationLine.includes('underline')) marks |= underlineMark;
+    return marks;
+  }
+
+  // Keep emphasis inside each color and text segment, where the saved renderer interprets it.
+  function plainText(root, inheritedMarks = 0) {
+    const runs = [];
+    const append = (text, marks = 0) => {
+      if (!text) return;
+      const last = runs.at(-1);
+      if (last?.marks === marks) last.text += text;
+      else runs.push({text, marks});
+    };
+    const visit = (node, marks) => {
+      if (node.nodeType === 3) { append(node.nodeValue.replaceAll(caretStop, ''), marks); return; }
+      if (node.nodeType === 1) {
+        if (node.hasAttribute('data-image-token')) { append(node.dataset.imageToken); return; }
+        if (node.hasAttribute('data-formula-token')) { append(node.dataset.formulaToken); return; }
+        if (node.hasAttribute('data-page-break-token')) { append(Formula.pageBreakMarker); return; }
+        if (node.nodeName === 'BR') { append('\n', marks); return; }
+        if (node !== root && node.dataset.savedColor) {
+          const color = node.dataset.savedColor;
+          const text = plainText(node, marks);
+          if (text) append(`[${color}]${text}[/${color}]`);
+          return;
+        }
+        marks = inlineMarks(node, marks);
+      }
+      for (const child of node.childNodes) {
+        const block = /^(DIV|P|LI)$/.test(child.nodeName);
+        if (block && runs.length && !runs.at(-1).text.endsWith('\n')) append('\n', marks);
+        visit(child, marks);
+        if (block && child.nextSibling && !runs.at(-1)?.text.endsWith('\n')) append('\n', marks);
+      }
+    };
+    visit(root, inheritedMarks);
+    return runs.map(({text, marks}) => marks ? text.replace(/\S(?:[\s\S]*\S)?/, content => {
+      if (marks & underlineMark) content = '__' + content + '__';
+      if (marks & boldMark) content = '**' + content + '**';
+      return content;
+    }) : text).join('');
+  }
+
+  function selectedText(range, editor) {
+    const ancestors = [];
+    for (let node = range.commonAncestorContainer; node !== editor; node = node.parentNode) ancestors.push(node);
+    const marks = ancestors.reverse().reduce((marks, node) => inlineMarks(node, marks), 0);
+    return plainText(range.cloneContents(), marks);
   }
 
   class ImageEditor {
@@ -134,17 +198,30 @@
           if (!selection.rangeCount || selection.isCollapsed) return;
           const range = selection.getRangeAt(0);
           if (!editor.contains(range.commonAncestorContainer)) return;
-          e.clipboardData.setData('text/plain', plainText(range.cloneContents()));
+          e.clipboardData.setData('text/plain', selectedText(range, editor));
           e.preventDefault();
           if (type === 'cut') document.execCommand('delete');
         });
         editor.addEventListener('click', e => {
+          if (e.target.matches('.editor-token-boundary')) {
+            const token = e.target.querySelector(chipSelector);
+            if (!token) return;
+            const {left, right} = token.getBoundingClientRect();
+            this.restoreCaret(entry, rangeBesideToken(token, e.clientX > (left + right) / 2));
+            return;
+          }
           const chip = e.target.closest('[data-image-token]');
           if (chip) { e.preventDefault(); this.openScale(chip, entry); return; }
           const formula = e.target.closest('[data-formula-token]');
           if (formula) this.openFormula(entry.field, formula.dataset.formulaToken, formula);
         });
         editor.addEventListener('keydown', e => {
+          if (!e.target.matches(chipSelector)) return;
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            this.restoreCaret(entry, rangeBesideToken(e.target, e.key === 'ArrowRight'));
+            return;
+          }
           if (!['Enter', ' '].includes(e.key)) return;
           if (e.target.hasAttribute('data-image-token')) {
             e.preventDefault();
@@ -165,6 +242,22 @@
       }, {signal:this.signal});
     }
 
+    explanationCaret() {
+      const entry = this.editors.get('explanation');
+      const selection = window.getSelection();
+      if (!entry || document.activeElement !== entry.editor || !selection.focusNode ||
+          !entry.editor.contains(selection.focusNode)) return null;
+      const range = document.createRange();
+      range.selectNodeContents(entry.editor);
+      range.setEnd(selection.focusNode, selection.focusOffset);
+      const prefix = plainText(range.cloneContents());
+      const source = entry.input.value;
+      // Cloning partial formatted text may add closing markers to the prefix.
+      let offset = 0;
+      while (offset < prefix.length && prefix[offset] === source[offset]) offset++;
+      return offset;
+    }
+
     rememberCaret(entry) {
       this.active = entry;
       const selection = window.getSelection();
@@ -173,13 +266,12 @@
       if (entry.editor.contains(range.commonAncestorContainer)) entry.range = range.cloneRange();
     }
 
-    restoreCaret() {
-      const entry = this.active || this.editors.get('question');
+    restoreCaret(entry = this.active || this.editors.get('question'), savedRange = entry?.range) {
       if (!entry) return null;
       this.active = entry;
       // Focusing may move selection; retain the saved range first.
-      let range = entry.range?.cloneRange();
-      entry.editor.focus();
+      let range = savedRange?.cloneRange();
+      entry.editor.focus({preventScroll: true});
       if (!range || !entry.editor.contains(range.commonAncestorContainer)) {
         range = document.createRange();
         range.selectNodeContents(entry.editor);
@@ -196,7 +288,7 @@
       const index = this.items.findIndex(item => item.file === part.file);
       if (index < 0) return escape(part.raw);
       const title = this.label(index) + ' · 点击设置缩放';
-      return '<span class="editor-image-token" contenteditable="false" role="button" tabindex="0" data-image-token="' + escape(part.raw) + '" title="' + escape(title) + '" aria-label="' + escape(title) + '">图片' + (index + 1) + (part.scale ? '<small>' + part.scale + '%</small>' : '') + '</span>';
+      return tokenHTML('<span class="editor-image-token" contenteditable="false" role="button" tabindex="0" data-image-token="' + escape(part.raw) + '" title="' + escape(title) + '" aria-label="' + escape(title) + '">图片' + (index + 1) + (part.scale ? '<small>' + part.scale + '%</small>' : '') + '</span>');
     }
 
     formulaHTML(token) {
@@ -207,11 +299,16 @@
         escape(source).replace(/\n/g, '&#10;') + '">' + Formula.render(source).replace(/\n/g, '&#10;') + '</span>';
     }
 
-    fieldHTML(text) {
+    fieldHTML(text, field) {
+      const renderText = value => {
+        const html = Formula.emphasize(escape(value));
+        return field === 'explanation' ? html.replaceAll(Formula.pageBreakMarker,
+          '<span class="editor-page-break" contenteditable="false" data-page-break-token>打印换页</span>') : html;
+      };
       return ImageReferences.parts(text).map(part => {
         if (part.type === 'image') return this.chipHTML(part);
         return Formula.colorText(part.value, segment => Formula.tokenize(segment).map(token =>
-          token.type === 'text' ? escape(token.value) : this.formulaHTML(token)
+          token.type === 'text' ? renderText(token.value) : tokenHTML(this.formulaHTML(token), token.display)
         ).join(''), true);
       }).join('');
     }
@@ -233,14 +330,11 @@
       while (start > 0 && prefix[start - 1] === '\\') start--;
       range.setStart(node, start);
       range.setEnd(node, offset);
-      const chip = range.createContextualFragment(this.formulaHTML(token)).firstChild;
+      const fragment = range.createContextualFragment(tokenHTML(this.formulaHTML(token), token.display));
+      const chip = fragment.querySelector('[data-formula-token]');
       range.deleteContents();
-      range.insertNode(chip);
-      range.setStartAfter(chip);
-      range.collapse(true);
-      selection.removeAllRanges();
-      selection.addRange(range);
-      this.rememberCaret(entry);
+      range.insertNode(fragment);
+      this.restoreCaret(entry, rangeBesideToken(chip, true));
       return true;
     }
 
@@ -252,7 +346,10 @@
       const update = () => this.updateFormulaPreview();
       source.addEventListener('input', update, {signal:this.signal});
       display.addEventListener('change', update, {signal:this.signal});
-      $('editor-formula-cancel').onclick = () => dialog.close();
+      $('editor-formula-cancel').onclick = () => {
+        dialog.close();
+        this.restoreFormulaCaret();
+      };
       $('editor-formula-form').onsubmit = event => {
         event.preventDefault();
         const formula = this.updateFormulaPreview();
@@ -260,31 +357,31 @@
         if (!formula || !target) return;
         const {entry, chip} = target;
         if (chip && !entry.editor.contains(chip)) { dialog.close(); return; }
-        this.active = entry;
+        if (chip) {
+          const [parsed] = Formula.tokenize(formula);
+          const wrapper = chip.closest('.editor-token-boundary');
+          const replacement = document.createRange().createContextualFragment(this.formulaHTML(parsed)).firstChild;
+          wrapper.classList.toggle('is-display', parsed.display);
+          chip.replaceWith(replacement);
+          target.chip = replacement;
+          entry.editor.dispatchEvent(new Event('input', {bubbles: true}));
+        } else target.insertion = formula;
         dialog.close();
-        if (!chip) {
-          this.insertText(formula);
-          return;
-        }
-        const range = document.createRange();
-        range.selectNode(chip);
-        const replacement = range.createContextualFragment(this.fieldHTML(formula)).firstChild;
-        chip.replaceWith(replacement);
-        range.setStartAfter(replacement);
-        range.collapse(true);
-        entry.range = range;
-        this.restoreCaret();
-        entry.editor.dispatchEvent(new Event('input', {bubbles: true}));
+        this.restoreFormulaCaret();
       };
       dialog.addEventListener('close', () => {
-        if (dialog.open) return;
-        const target = this.formulaTarget;
-        this.formulaTarget = null;
-        if (target && target.entry.editor.isConnected && !target.entry.editor.closest('[hidden]')) {
-          this.active = target.entry;
-          this.restoreCaret();
-        }
+        if (!dialog.open) this.restoreFormulaCaret();
       }, {signal:this.signal});
+    }
+
+    restoreFormulaCaret() {
+      const target = this.formulaTarget;
+      this.formulaTarget = null;
+      if (!target || !target.entry.editor.isConnected || target.entry.editor.closest('[hidden]')) return;
+      const {entry, chip, range, insertion} = target;
+      if (chip && !entry.editor.contains(chip)) return;
+      this.restoreCaret(entry, chip ? rangeBesideToken(chip, true) : range);
+      if (insertion) this.insertText(insertion);
     }
 
     openFormula(field, source = '', chip = null) {
@@ -293,7 +390,7 @@
       if (!entry || !dialog || dialog.open) return;
       this.active = entry;
       if (!chip) this.rememberCaret(entry);
-      this.formulaTarget = {entry, chip};
+      this.formulaTarget = {entry, chip, range: entry.range?.cloneRange() ?? null};
       const input = $('editor-formula-source');
       $('editor-formula-title').textContent = chip ? '编辑公式' : '插入公式';
       $('editor-formula-display').checked = source.startsWith('\\[');
@@ -323,7 +420,7 @@
 
     syncFields() {
       for (const entry of this.editors.values()) {
-        entry.editor.innerHTML = this.fieldHTML(entry.input.value);
+        entry.editor.innerHTML = this.fieldHTML(entry.input.value, entry.field);
         entry.range = null;
       }
     }
@@ -345,10 +442,18 @@
       const entry = this.restoreCaret();
       if (!entry) return;
       // insertHTML retains native undo/redo for editable text and atomic image chips.
-      document.execCommand('insertHTML', false, this.fieldHTML(text).replace(/\n/g, '<br>'));
+      document.execCommand('insertHTML', false, this.fieldHTML(text, entry.field).replace(/\n/g, '<br>'));
       entry.input.value = plainText(entry.editor);
       this.rememberCaret(entry);
       entry.input.dispatchEvent(new Event('input', {bubbles: true}));
+    }
+
+    insertPageBreak() {
+      const entry = this.editors.get('explanation');
+      if (!entry) return;
+      entry.range?.collapse(false);
+      this.active = entry;
+      this.insertText(Formula.pageBreakMarker);
     }
 
     colorSelection(field, color) {
@@ -364,7 +469,7 @@
         if (Formula.tokenize(plainText(prefix.cloneContents())).some(token => token.type === 'error')) return false;
       }
       this.active = entry;
-      const text = plainText(selected).replace(/\[\/?(?:black|red|blue)\]/g, '');
+      const text = selectedText(range, entry.editor).replace(/\[\/?(?:black|red|blue)\]/g, '');
       this.insertText(`[${color}]${text}[/${color}]`);
       return true;
     }
@@ -482,10 +587,7 @@
       const index = this.items.findIndex(item => item.file === part?.file);
       if (index < 0) return;
       this.active = entry;
-      const range = document.createRange();
-      range.setStartAfter(chip);
-      range.collapse(true);
-      entry.range = range;
+      entry.range = rangeBesideToken(chip, true);
       this.scaleTarget = {chip, entry, part};
       $('image-scale-title').textContent = this.label(index);
       $('image-scale-preview').src = this.source(this.items[index]);

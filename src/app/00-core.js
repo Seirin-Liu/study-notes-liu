@@ -7,6 +7,7 @@ import * as Vue from "vue";
     calendar:'M4 5h16v15H4z M8 3v4 M16 3v4 M4 9h16 M8 13h1 M12 13h1 M16 13h1 M8 16h1 M12 16h1',
     history:'M3 12a9 9 0 1 1 2.7 6.4 M3 6v6h6 M12 7v5l3 2',
     filter:'M4 6h16 M7 12h10 M10 18h4',
+    switch:'M4 8h16m-4-4 4 4-4 4 M20 16H4m4-4-4 4 4 4',
     'sort-order':'M4 6h9 M4 12h7 M4 18h5 M19 5v14 m-3-3 3 3 3-3',
     close:'m6 6 12 12 M18 6 6 18',
     'chevron-up':'m5 15 7-7 7 7'

@@ -85,11 +85,11 @@ test('B and U read the contenteditable layer, not the hidden textarea',()=>{
  assert.ok(apply.indexOf('richRangeIn')<apply.indexOf('selectionStart'),'rich selection is checked before the textarea fallback');
 });
 
-test('removing formatting looks for markers outside the selection',()=>{
+test('toggling formatting uses the browser selection and syncs the saved text',()=>{
  const app=fs.readFileSync(path.join(root,'src/app/60-rich-text.js'),'utf8');
- const fn=app.slice(app.indexOf('function unwrapRich'),app.indexOf('function markRich'));
- assert.match(fn,/slice\(s-open\.length,s\)/,'markers before the selection must be found');
- assert.match(fn,/slice\(e,e\+close\.length\)/,'markers after the selection must be found');
+ assert.ok(app.includes('document.queryCommandState(kind)'));
+ assert.ok(app.includes('document.execCommand(kind)'));
+ assert.ok(app.includes("editor.dispatchEvent(new Event('input'"));
 });
 
 test('B and U are pure toggles with no extra cancel buttons',()=>{
@@ -101,7 +101,7 @@ test('B and U are pure toggles with no extra cancel buttons',()=>{
  assert.ok(!app.includes("applyMark('bold','remove')"),'不应保留 remove 模式绑定');
  assert.ok(!html.includes('再点一次取消'),'工具栏提示文字已移除，不应再出现');
  // The buttons carry their own titles, so the helper text is redundant.
- assert.match(html,/data-wrap="bold" title="加粗选中文字/);
+ assert.match(html,/data-wrap="bold" title="加粗或取消加粗选中文字/);
 });
 
 test('saved colors preserve formatted text, complete formulas and nested colors',()=>{

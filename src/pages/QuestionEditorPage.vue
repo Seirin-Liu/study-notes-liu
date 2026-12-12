@@ -35,9 +35,9 @@ import EditorChoicePreview from '../app/EditorChoicePreview.vue';
             <path d="m13.5 14.5 1.9-1.9a1.6 1.6 0 0 1 2.26 0L21 16" />
           </svg><span>插入图片</span></button><button type="button" data-insert="formula">公式</button><button type="button" data-insert="fraction">分式</button><button
           type="button" data-insert="power">上下标</button><button type="button"
-          data-insert="chem">化学式</button><button type="button" data-wrap="bold" title="加粗选中文字（**文字**）"
+          data-insert="chem">化学式</button><button type="button" data-wrap="bold" title="加粗或取消加粗选中文字"
           class="wrap-button"><b>B</b></button><button type="button" data-wrap="underline"
-          title="给选中文字加下划线（__文字__）" class="wrap-button"><u>U</u></button><button type="button" data-text-color="black">黑色</button><button type="button" data-text-color="red">红色</button><button type="button" data-text-color="blue">蓝色</button></div>
+          title="添加或取消选中文字的下划线" class="wrap-button"><u>U</u></button><button type="button" data-text-color="black">黑色</button><button type="button" data-text-color="red">红色</button><button type="button" data-text-color="blue">蓝色</button></div>
       </div>
       <div class="editor-question-box">
         <textarea id="f-question" rows="4" required maxlength="20000"
@@ -119,23 +119,25 @@ import EditorChoicePreview from '../app/EditorChoicePreview.vue';
       <label class="editor-notes-field" for="f-notes"><span>备注</span>
         <textarea id="f-notes" rows="3" maxlength="10000" placeholder="易错原因、记忆提示…"></textarea>
       </label>
-      <div class="editor-field-heading">
-        <label for="f-explanation">解析</label>
-        <div class="formula-tools" data-tool-field="explanation" role="group" aria-label="解析格式"><button type="button" data-insert-image-field="explanation" class="tool-icon-button"><svg
-            class="icon insert-image-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"
-            stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="4" width="18" height="16" rx="2.5" />
-            <circle cx="8.5" cy="9.5" r="1.6" />
-            <path d="m4 17 4.8-4.8a1.6 1.6 0 0 1 2.26 0L16 17" />
-            <path d="m13.5 14.5 1.9-1.9a1.6 1.6 0 0 1 2.26 0L21 16" />
-          </svg><span>插入图片</span></button><button type="button" data-insert="formula">公式</button><button type="button" data-insert="fraction">分式</button><button
-          type="button" data-insert="power">上下标</button><button type="button"
-          data-insert="chem">化学式</button><button type="button" data-wrap="bold" title="加粗选中文字（**文字**）"
-          class="wrap-button"><b>B</b></button><button type="button" data-wrap="underline"
-          title="给选中文字加下划线（__文字__）" class="wrap-button"><u>U</u></button><button type="button" data-text-color="black">黑色</button><button type="button" data-text-color="red">红色</button><button type="button" data-text-color="blue">蓝色</button></div>
+      <div class="editor-explanation">
+        <div class="explanation-sticky">
+          <label for="f-explanation">解析</label>
+          <div class="formula-tools explanation-toolbar" data-tool-field="explanation" role="group" aria-label="解析格式"><button type="button" data-insert-image-field="explanation" class="tool-icon-button"><svg
+              class="icon insert-image-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"
+              stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="16" rx="2.5" />
+              <circle cx="8.5" cy="9.5" r="1.6" />
+              <path d="m4 17 4.8-4.8a1.6 1.6 0 0 1 2.26 0L16 17" />
+              <path d="m13.5 14.5 1.9-1.9a1.6 1.6 0 0 1 2.26 0L21 16" />
+            </svg><span>插入图片</span></button><button type="button" id="insert-page-break" title="从此处另起一张纸">插入换页</button><button type="button" data-insert="formula">公式</button><button type="button" data-insert="fraction">分式</button><button
+            type="button" data-insert="power">上下标</button><button type="button"
+            data-insert="chem">化学式</button><button type="button" data-wrap="bold" title="加粗或取消加粗选中文字"
+            class="wrap-button"><b>B</b></button><button type="button" data-wrap="underline"
+            title="添加或取消选中文字的下划线" class="wrap-button"><u>U</u></button><button type="button" data-text-color="black">黑色</button><button type="button" data-text-color="red">红色</button><button type="button" data-text-color="blue">蓝色</button></div>
+        </div>
+        <textarea
+              id="f-explanation" rows="4" maxlength="20000" placeholder="写下解题思路，为什么对，为什么错。"></textarea>
       </div>
-      <textarea
-            id="f-explanation" rows="4" maxlength="20000" placeholder="写下解题思路，为什么对，为什么错。"></textarea>
       <div id="formula-check" class="formula-check" :class="{'has-errors': editorView.formulaErrors}" aria-live="polite">{{ editorView.formulaMessage }}</div>
       <p id="form-message" role="alert" class="form-message"></p>
       <section v-if="editorView.conflict?.question" class="editor-conflict" aria-labelledby="editor-conflict-title">

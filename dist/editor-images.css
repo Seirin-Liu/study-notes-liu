@@ -44,6 +44,16 @@
   color: #2364aa; background: #eaf3ff; font-size: 14px; line-height: 1.8;
   white-space: nowrap; cursor: pointer; user-select: all;
 }
+.editor-page-break {
+  display: block;
+  margin: 6px 0;
+  border-block: 1px dashed #aebdd1;
+  background: #f3f6fa;
+  color: #415772;
+  font-size: 12px;
+  text-align: center;
+  user-select: all;
+}
 .editor-image-token small { font-size: 11px; color: #537dab; }
 .editor-image-token:hover { background: #dfeeff; border-color: #9cbde7; }
 .editor-image-token:focus-visible { outline: 2px solid #8eafe0; outline-offset: 2px; }
@@ -53,6 +63,71 @@
   align-items: center;
   gap: 12px;
   margin-bottom: 8px;
+}
+/* The title, controls and top border stick together. */
+.editor-explanation {
+  --explanation-border: #d7dbe2;
+  --explanation-corner: 8px;
+  overflow: clip;
+}
+.editor-explanation:focus-within { --explanation-border: #8eafe0; }
+.explanation-sticky > label {
+  margin: 0;
+  font-weight: 700;
+}
+.editor-explanation > :is(textarea, .image-text-editor) {
+  border-color: var(--explanation-border);
+  border-top: 0;
+  padding-top: calc(12px - var(--explanation-corner));
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  margin-top: 0;
+}
+.explanation-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  background: #fff;
+  padding-block: 2px calc(16px + var(--explanation-corner));
+}
+@media (min-width: 641px) {
+  body.editing-mode #editor-panel {
+    --editor-panel-top-padding: 24px;
+    padding-top: var(--editor-panel-top-padding);
+  }
+  /* Cover the part of the scrollport above the sticky row. The section clips
+     this cover until the row moves down from its original position. */
+  .explanation-sticky::before {
+    position: absolute;
+    content: "";
+    inset-inline: 0;
+    bottom: 100%;
+    height: var(--editor-panel-top-padding);
+    background: inherit;
+    pointer-events: none;
+  }
+}
+.explanation-sticky::after {
+  position: absolute;
+  content: "";
+  inset-inline: 0;
+  bottom: 0;
+  height: var(--explanation-corner);
+  box-sizing: border-box;
+  border: 1px solid var(--explanation-border);
+  border-bottom: 0;
+  border-radius: var(--explanation-corner) var(--explanation-corner) 0 0;
+  background: #fff;
+  pointer-events: none;
+}
+#question-form .explanation-toolbar {
+  grid-column: 2;
+  margin: 0;
+  flex-wrap: wrap;
 }
 #question-form .editor-field-heading > label {
   flex: none;
@@ -228,6 +303,21 @@ dialog.editor-image-dialog::backdrop { background: #1d253b55; }
   color: #14633b;
   border-radius: 4px;
 }
+
+/* The padding remains part of the editor and accepts clicks beside each token. */
+.editor-token-boundary {
+  display: inline-block;
+  max-width: 100%;
+  padding-inline: 5px;
+  vertical-align: baseline;
+  cursor: text;
+}
+.editor-token-boundary.is-display {
+  display: block;
+  width: fit-content;
+  margin-inline: auto;
+}
+.editor-token-boundary .editor-image-token { margin-inline: 0; }
 
 .editor-formula-token {
   display: inline-block;

@@ -13,6 +13,7 @@ function setup(){
  vm.createContext(context);
  vm.runInContext(source.match(/  function updateEditorTopics[^\r\n]*\r?\n/)[0],context);
  vm.runInContext(source.match(/  \$\('f-subject'\)\.addEventListener\('change'[^\r\n]*\r?\n/)[0],context);
+ vm.runInContext(source.match(/  function handleEditorInput\(event\)\{[\s\S]+?\n  \}/)[0],context);
  vm.runInContext(source.match(/  \$\('question-form'\)\.addEventListener\('input'[^\r\n]*\r?\n/)[0],context);
  return {fields,context,displayed,input:id=>(id==='f-subject'?subjectListener:listener)({target:{id}})};
 }

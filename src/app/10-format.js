@@ -2,13 +2,13 @@
 import { esc, imageUrl } from "./00-core.js";
 import { Formula, ImageReferences, NoteSchema } from "./browser-services.js";
 
-  function richContent(q,text,equation=false){
+  function richContent(q,text,options={}){
     function renderImage(image,scale=null){
       if(!image.preview&&q.assetVersions?.[image.file]===null)
         return '<span class="question-image-missing">题图缺失或不可用：'+esc(image.alt||image.file)+' <small>'+esc(image.alt?image.file:'')+'</small></span>';
       const src=imageUrl(q,image);return '<span class="question-inline-image"'+(scale?' data-image-scale="'+scale+'" style="'+ImageReferences.style(scale)+'"':'')+'><button type="button" class="image-thumb" data-image="'+esc(src)+'" data-alt="'+esc(image.alt)+'"><img src="'+esc(src)+'" alt="'+esc(image.alt)+'" loading="lazy"><small>'+esc(image.alt)+'</small></button></span>';}
     return ImageReferences.parts(text).map(part=>{
-      if(part.type==='text')return Formula.render(part.value,{equation});
+      if(part.type==='text')return Formula.render(part.value,options);
       const image=(q.images||[]).find(x=>x.file===part.file);
       return image?renderImage(image,part.scale):esc(part.raw);
     }).join('');
@@ -18,7 +18,7 @@ import { Formula, ImageReferences, NoteSchema } from "./browser-services.js";
     if(key==='question'){
       for(const image of ImageReferences.unplaced(q))content+='\n'+ImageReferences.marker(image.file);
     }
-    return richContent(q,content,key==='equation');
+    return richContent(q,content,{equation:key==='equation',pageBreakHTML:key==='explanation'?'<br>':''});
   }
   function questionOptionsHTML(q,correctOption=''){
     if(q.answerType!=='single-choice')return '';

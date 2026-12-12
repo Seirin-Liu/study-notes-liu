@@ -1,6 +1,7 @@
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory;else root.Formula=factory(root.katex);})(typeof window==='undefined'?globalThis:window,function(katex){
   'use strict';
   const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const pageBreakMarker='[[page-break]]';
   const sub={'₀':'0','₁':'1','₂':'2','₃':'3','₄':'4','₅':'5','₆':'6','₇':'7','₈':'8','₉':'9'};
   const sup={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁺':'+','⁻':'-'};
   function chemicalSource(s){return String(s).replace(/[₀-₉]/g,c=>sub[c]).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+/g,t=>'^'+[...t].map(c=>sup[c]).join('')).replace(/⇌/g,' <=> ').replace(/→/g,' -> ').replace(/↑/g,' ^ ').replace(/↓/g,' v ');}
@@ -48,17 +49,50 @@
     }
     return html+renderText(source.slice(offset));
   }
-  function renderToken(t){
-    if(t.type==='text')return emphasize(escape(t.value));
-    try{if(t.error)throw Error(t.error);if(!katex)throw Error('公式组件未加载');const html=katex.renderToString(t.value,{displayMode:!!t.display,throwOnError:true,trust:false,strict:'error',maxExpand:500,maxSize:20,output:'htmlAndMathml'});return `<span class="formula-atom ${t.display?'formula-display':''}" data-tex="${escape(t.value)}">${html}</span>`;}
-    catch(e){return `<span class="formula-error" title="${escape(e.message)}">公式待修正：${escape(t.value)}</span>`;}
+  const formulaCache=new Map();
+  function typeset(token){
+    if(token.error)return {error:token.error};
+    const key=(token.display?'display:':'inline:')+token.value;
+    if(formulaCache.has(key))return formulaCache.get(key);
+    let result;
+    try{
+      if(!katex)throw Error('公式组件未加载');
+      result={html:katex.renderToString(token.value,{
+        displayMode:!!token.display,throwOnError:true,trust:false,strict:'error',
+        maxExpand:500,maxSize:20,output:'htmlAndMathml'
+      })};
+    }catch(error){result={error:error.message};}
+    if(token.value.length<=2000&&(result.html?.length??0)<=32000){
+      if(formulaCache.size>=256)formulaCache.delete(formulaCache.keys().next().value);
+      formulaCache.set(key,result);
+    }
+    return result;
   }
-  function render(source,options={}){const renderSource=text=>tokenize(text,options.equation).map(renderToken).join('');return options.equation?renderSource(source):colorText(String(source??''),renderSource);}
+  function renderToken(token,{pageBreakHTML,placeholderMath}){
+    if(token.type==='text'){
+      const html=emphasize(escape(token.value));
+      return pageBreakHTML?html.replaceAll(pageBreakMarker,pageBreakHTML):html;
+    }
+    if(placeholderMath)return '<span class="formula-atom">'+escape(token.value)+'</span>';
+    const {html,error}=typeset(token);
+    if(error)return '<span class="formula-error" title="'+escape(error)+'">公式待修正：'+escape(token.value)+'</span>';
+    return '<span class="formula-atom '+(token.display?'formula-display':'')+'" data-tex="'+escape(token.value)+'">'+html+'</span>';
+  }
+  function render(source,options={}){
+    const renderSource=text=>tokenize(text,options.equation).map(token=>renderToken(token,options)).join('');
+    return options.equation?renderSource(source):colorText(String(source??''),renderSource);
+  }
   function check(source,options={}){const errors=[];
     if(!options.equation&&!options.colorSegment&&/\[\/?(?:black|red|blue)\]/.test(String(source??''))){
       colorText(String(source??''),text=>{errors.push(...check(text,{colorSegment:true}));return '';});
       return errors;
     }
-    for(const t of tokenize(source,options.equation)){if(t.type==='text')continue;try{if(t.error)throw Error(t.error);katex.renderToString(t.value,{displayMode:!!t.display,throwOnError:true,trust:false,strict:'error',maxExpand:500,maxSize:20});}catch(e){errors.push(e.message.replace(/^KaTeX parse error: /,''));}}return errors;}
-  return {render,check,colorText,tokenize,escape,emphasize,normalizeDelimiters};
+    for(const token of tokenize(source,options.equation)){
+      if(token.type==='text')continue;
+      const {error}=typeset(token);
+      if(error)errors.push(error.replace(/^KaTeX parse error: /,''));
+    }
+    return errors;
+  }
+  return {render,check,colorText,tokenize,escape,emphasize,normalizeDelimiters,pageBreakMarker};
 });

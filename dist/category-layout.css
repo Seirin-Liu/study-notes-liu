@@ -73,6 +73,18 @@ details[open] > .dropdown-control .dropdown-chevron { transform: translateY(2px)
 .entry-kind-tag { background: #edf0f4; color: #4b5563; }
 /* 学科列表筛选 */
 .subject-selected #collection-panel > .section-heading { margin-bottom: 10px; }
+.subject-selected #collection-title,
+#collection-count { white-space: nowrap; }
+#collection-kind-toggle {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+}
+#collection-kind-toggle:hover { color: #202123; }
 #collection-filter-open {
   width: auto;
   flex: none;
@@ -196,6 +208,14 @@ details[open] > .dropdown-control .dropdown-chevron { transform: translateY(2px)
 .collection-filter-footer button { min-height: 40px; white-space: nowrap; }
 
 @media (max-width: 640px) {
+  .subject-selected #collection-panel > .section-heading { flex-wrap: wrap; }
+  .subject-selected #collection-panel > .section-heading > div { gap: 6px; }
+  #collection-kind-toggle { width: 42px; height: 42px; }
+  #collection-filter-open {
+    gap: 5px;
+    margin-inline-start: auto;
+    padding-inline: 8px;
+  }
   #collection-filter-dialog {
     inset: auto 0 0;
     width: 100%;
@@ -217,3 +237,7 @@ details[open] > .dropdown-control .dropdown-chevron { transform: translateY(2px)
 .overview-review .chart-heading { flex-wrap: wrap; }
 .overview-review .chart-heading a { color: #34669c; font-size: 13px; }
 .overview-review > p { margin: 0; color: #4b5563; font-size: 14px; }
+
+@media (max-width: 380px) {
+  #collection-filter-open .icon { display: none; }
+}
